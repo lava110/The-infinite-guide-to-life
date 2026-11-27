@@ -254,6 +254,20 @@ export type CoreGoalTag =
 
 export type PKArenaType = 'STUDENT_PK' | 'ADULT_PK';
 
+export interface StudentPKProfile {
+  stage_group: 'HIGH_SCHOOL_GAOKAO' | 'MILITARY_OVERSEAS_EDU' | 'CAMPUS_FRESH_GRAD';
+  duration_years: number;
+  total_official_tuition_cny: number;
+  living_cost_per_year: number;
+  final_degree: string;
+  bianzhi_guarantee: string;
+  starting_monthly_net: number;
+  lock_in_years: number;
+  lock_in_desc: string;
+  certificate_risk: string;
+  biggest_regret: string;
+}
+
 export interface VerifiedPath {
   path_id: string;
   title: string;
@@ -275,6 +289,7 @@ export interface VerifiedPath {
   keywords: string[];
   diy_action_steps: string[];
   pk_profile: PKProfile;
+  student_pk_profile?: StudentPKProfile;
   track_a_hard_facts: {
     age_min: number;
     age_max: number;

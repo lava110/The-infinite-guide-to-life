@@ -1,3 +1,5 @@
+import { TRANSITION_PATHS } from '../src/data/transitionCatalog.ts';
+import { TransitionPathSchema } from '../src/data/ingestionGuard.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { VERIFIED_PATHS, evaluateFreshnessUrgency, isInActiveWindowMonth } from '../src/data/verifiedPaths';
@@ -73,6 +75,16 @@ function auditCandidateFile(filePath: string) {
 }
 
 function auditProductionDatabase() {
+  const marketIds = new Set<string>();
+  for (const candidate of TRANSITION_PATHS) {
+    const result = TransitionPathSchema.safeParse(candidate);
+    if (!result.success || marketIds.has(candidate.id)) {
+      console.error(`V2 招聘证据校验失败：${candidate.id}`, result.success ? '重复编号' : result.error.issues);
+      process.exit(1);
+    }
+    marketIds.add(candidate.id);
+  }
+  console.log(`V2 招聘证据校验通过（${marketIds.size} 条）。`);
   const today = new Date();
   const currentMonth = today.getMonth() + 1;
 

@@ -1,3 +1,5 @@
+import { calculatePathBudget } from '../../shared/budget.ts';
+import { PathBudgetSummary } from './PathBudgetSummary';
 import React, { useState, useMemo } from 'react';
 import {
   VerifiedPath,
@@ -87,10 +89,11 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
       const internMonthlyDeficit = Math.max(0, monthlyFamilyBurn - pk.intern_monthly_net);
       const internTotalBurn = internMonthlyDeficit * pk.intern_months;
 
-      // 3. 转正前最大资金缺口（Max Drawdown）
-      const maxCashDrawdown = Math.round(prepBurn + internTotalBurn);
-      const isBankruptRisk = liquidSavings < maxCashDrawdown;
-      const cashShortfall = Math.max(0, maxCashDrawdown - liquidSavings);
+      const budget = calculatePathBudget(path, liquidSavings, monthlyFamilyBurn, internTotalBurn);
+      const maxCashDrawdown = budget.high.requiredCny;
+      const averageDrawdown = Math.round(prepBurn + internTotalBurn);
+      const hasConservativeGap = budget.high.gapCny > 0;
+      const cashShortfall = budget.high.gapCny;
 
       // 4. 转正后每月可净存金额 = 转正平均月薪 - 在岗个人生活开销 - 家庭刚性支出
       const regularMonthlySave =
@@ -108,7 +111,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
       let depletionMonth: number | null = null; // null 代表全程不断粮
       let depletionStageLabel = '';
 
-      if (afterUpfrontCash <= 0) {
+      if (afterUpfrontCash < 0) {
         depletionMonth = 0;
         depletionStageLabel = '第 0 天即断粮（手头资金连路径官方首期花费都不够）';
       } else if (monthlyFamilyBurn > 0 && afterUpfrontCash < pk.prep_months * monthlyFamilyBurn) {
@@ -125,7 +128,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
         const estDays = Math.max(1, Math.round(depletionMonth * 30));
         depletionStageLabel = `预计第 ${depletionMonth} 个月（约第 ${estDays} 天 · 低薪见习期断粮）`;
       } else if (regularMonthlySave < 0) {
-        const cashIntoRegular = Math.max(0, liquidSavings - maxCashDrawdown);
+        const cashIntoRegular = Math.max(0, liquidSavings - averageDrawdown);
         const regularSurvivedMonths = cashIntoRegular / Math.abs(regularMonthlySave);
         depletionMonth = Number(
           (pk.prep_months + pk.intern_months + regularSurvivedMonths).toFixed(1)
@@ -136,7 +139,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
         depletionStageLabel =
           monthlyFamilyBurn > 0
             ? `全程不断粮（余粮可纯撑 ${pureBurnRunwayMonths} 个月 > 脱产期 ${pk.prep_months} 个月）`
-            : `全程不断粮（零家庭月负担，余粮 +¥${(liquidSavings - maxCashDrawdown).toLocaleString()}）`;
+            : `全程不断粮（零家庭月负担，余粮 +¥${(liquidSavings - averageDrawdown).toLocaleString()}）`;
       }
 
       // 6. 计算第 6 个月、第 12 个月与第 36 个月的累计净现金结余（相对于今天的变化量）
@@ -189,8 +192,9 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
         pureBurnRunwayMonths,
         depletionMonth,
         depletionStageLabel,
+        budget,
         maxCashDrawdown,
-        isBankruptRisk,
+        hasConservativeGap,
         cashShortfall,
         totalPreRegularMonths,
         regularMonthlySave,
@@ -218,10 +222,10 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
     if (comparedPaths.length < 2) return null;
     const paired = comparedPaths.map((p, i) => ({ path: p, sim: simulationResults[i] }));
     const bankruptHighCeiling = paired.find(
-      (item) => item.sim.isBankruptRisk && item.sim.netWorth36Mo > 100000
+      (item) => item.sim.hasConservativeGap && item.sim.netWorth36Mo > 100000
     );
     const safeBridge = paired.find(
-      (item) => !item.sim.isBankruptRisk && item.sim.regularMonthlySave > 0
+      (item) => !item.sim.hasConservativeGap && item.sim.regularMonthlySave > 0
     );
 
     if (!bankruptHighCeiling || !safeBridge) return null;
@@ -492,7 +496,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                   className={`rounded-xl p-4 border transition relative ${
                     isMostEconomical
                       ? 'bg-emerald-950/30 border-emerald-400 ring-1 ring-emerald-400/50'
-                      : sim.isBankruptRisk
+                      : sim.hasConservativeGap
                       ? 'bg-rose-950/20 border-rose-500/40'
                       : 'bg-slate-950/80 border-slate-800'
                   }`}
@@ -503,17 +507,13 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                     </span>
                     {isMostEconomical ? (
                       <span className="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 text-[11px] font-bold whitespace-nowrap shrink-0">
-                        ★ 最经济路径 (总消耗最低)
+                        ★ 保守情景所需资金最低
                       </span>
-                    ) : sim.isBankruptRisk ? (
-                      <span className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-semibold whitespace-nowrap shrink-0">
-                        半路断粮高危
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] whitespace-nowrap shrink-0">
-                        资金可行
-                      </span>
-                    )}
+                    ) : null}
+                  </div>
+                  <div className="mb-3 text-xs text-slate-300">
+                    <div className="text-slate-400">转正前预算（含见习期赤字）</div>
+                    <PathBudgetSummary budget={sim.budget} />
                   </div>
 
                   {/* 核心指标：预计断粮时间 */}
@@ -540,7 +540,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                       </div>
                     </div>
                     <div className="bg-slate-900/90 p-2 rounded border border-slate-800/60">
-                      <div className="text-slate-500 font-sans">回血前总消耗</div>
+                      <div className="text-slate-500 font-sans">保守情景总消耗</div>
                       <div
                         className={`font-bold mt-0.5 ${
                           isMostEconomical ? 'text-emerald-400' : 'text-amber-300'
@@ -550,13 +550,13 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                       </div>
                     </div>
                     <div className="bg-slate-900/90 p-2 rounded border border-slate-800/60">
-                      <div className="text-slate-500 font-sans">最低谷余粮/缺口</div>
+                      <div className="text-slate-500 font-sans">保守情景余粮/缺口</div>
                       <div
                         className={`font-bold mt-0.5 ${
-                          sim.isBankruptRisk ? 'text-rose-400' : 'text-emerald-400'
+                          sim.hasConservativeGap ? 'text-rose-400' : 'text-emerald-400'
                         }`}
                       >
-                        {sim.isBankruptRisk
+                        {sim.hasConservativeGap
                           ? `-¥${sim.cashShortfall.toLocaleString()}`
                           : `+¥${(liquidSavings - sim.maxCashDrawdown).toLocaleString()}`}
                       </div>
@@ -566,15 +566,15 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                   {/* 备用金消耗水位条 */}
                   <div className="space-y-1">
                     <div className="flex justify-between text-[11px] text-slate-400 font-mono tabular-nums">
-                      <span>回血前消耗占备用金比例</span>
-                      <span className={sim.isBankruptRisk ? 'text-rose-400 font-bold' : 'text-emerald-400'}>
+                      <span>保守情景消耗占备用金比例</span>
+                      <span className={sim.hasConservativeGap ? 'text-rose-400 font-bold' : 'text-emerald-400'}>
                         {Math.round((sim.maxCashDrawdown / Math.max(1, liquidSavings)) * 100)}%
                       </span>
                     </div>
                     <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full ${
-                          sim.isBankruptRisk
+                          sim.hasConservativeGap
                             ? 'bg-rose-500'
                             : isMostEconomical
                             ? 'bg-emerald-400'
@@ -602,7 +602,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
             <p className="text-xs text-slate-200 leading-relaxed">
               你当前备用金（<strong className="font-mono text-white">¥{liquidSavings.toLocaleString()}</strong>）直接冲刺{' '}
               <strong className="text-amber-300">【{steppingStoneAdvice.targetPath.pk_profile.short_name}】</strong>{' '}
-              会在转正前产生 <strong className="font-mono text-rose-400">¥{steppingStoneAdvice.shortfall.toLocaleString()}</strong> 断粮缺口。
+              按保守情景会在转正前产生 <strong className="font-mono text-rose-400">¥{steppingStoneAdvice.shortfall.toLocaleString()}</strong> 断粮缺口。
               建议先花 <strong className="font-mono text-emerald-400">¥{steppingStoneAdvice.bridgePath.pk_profile.official_cost_avg.toLocaleString()}</strong> 切入{' '}
               <strong className="text-emerald-300">【{steppingStoneAdvice.bridgePath.pk_profile.short_name}】</strong> 救急活下来，预计在岗约{' '}
               <strong className="font-mono text-white">{steppingStoneAdvice.totalBridgeMonths} 个月</strong> 即可攒够{' '}
@@ -669,7 +669,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                     {/* 维度 1：断粮爆仓压力测试结果（动态计算） */}
                     <div
                       className={`p-4 rounded-xl border ${
-                        sim.isBankruptRisk
+                        sim.hasConservativeGap
                           ? 'bg-rose-950/30 border-rose-500/40'
                           : 'bg-emerald-950/20 border-emerald-500/30'
                       }`}
@@ -677,15 +677,6 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-bold text-slate-200">
                           1. 上岸前“断粮爆仓”压力测试
-                        </span>
-                        <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded ${
-                            sim.isBankruptRisk
-                              ? 'bg-rose-500 text-white'
-                              : 'bg-emerald-500/20 text-emerald-300'
-                          }`}
-                        >
-                          {sim.isBankruptRisk ? '⚠️ 资金链断裂警告' : '✅ 备用金安全过关'}
                         </span>
                       </div>
 
@@ -700,7 +691,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                           </div>
                         </div>
                         <div className="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800/60">
-                          <div className="text-slate-400">转正前最大资金缺口：</div>
+                          <div className="text-slate-400">转正前保守情景所需资金</div>
                           <div className="text-sm font-mono font-bold text-amber-400 mt-0.5 tabular-nums">
                             ¥{sim.maxCashDrawdown.toLocaleString()}
                           </div>
@@ -710,27 +701,9 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                         </div>
                       </div>
 
-                      <p className="text-xs leading-relaxed text-slate-300">
-                        {sim.isBankruptRisk ? (
-                          <span className="text-rose-300">
-                            <strong>残酷真相：</strong>你的 ¥{liquidSavings.toLocaleString()}{' '}
-                            存款不够熬完前 {sim.totalPreRegularMonths} 个月！还差{' '}
-                            <strong className="underline font-mono tabular-nums">
-                              ¥{sim.cashShortfall.toLocaleString()}
-                            </strong>{' '}
-                            缺口，若无家人支援或兼职缓冲，会在拿高薪前被迫中途放弃。
-                          </span>
-                        ) : (
-                          <span className="text-emerald-300">
-                            <strong>安全通过：</strong>你的备用金完全足以覆盖前{' '}
-                            {sim.totalPreRegularMonths} 个月的学费与家用消耗（结余缓冲{' '}
-                            <strong className="font-mono tabular-nums">
-                              ¥{(liquidSavings - sim.maxCashDrawdown).toLocaleString()}
-                            </strong>
-                            ），不会发生半路断粮。
-                          </span>
-                        )}
-                      </p>
+                      <div className="text-xs text-slate-300">
+                        <PathBudgetSummary budget={sim.budget} />
+                      </div>
                     </div>
 
                     {/* 维度 2：6个月 / 1年 / 3年真实净攒钱推演 */}

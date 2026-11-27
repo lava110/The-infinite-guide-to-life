@@ -8,3 +8,12 @@ server.js
 audit-report.txt
 .env*
 !.env.example
+
+# Local Coding Harness state
+.harness/
+.harness_receipt.json
+.harness_baseline.json
+HANDOFF.md.*.bak
+
+# Generated Harness handoff
+HANDOFF.md

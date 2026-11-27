@@ -197,6 +197,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_003",
+    student_pk_profile: {
+      stage_group: 'HIGH_SCHOOL_GAOKAO',
+      duration_years: 7,
+      total_official_tuition_cny: 24000, // 前3年免学费，后4年公办本科约6000/年
+      living_cost_per_year: 12000,
+      final_degree: '全日制普通本科毕业证(注贯通字样) + 学士学位证',
+      bianzhi_guarantee: '无包分配，市场化高就业率工科/护理/轨交校招',
+      starting_monthly_net: 6500,
+      lock_in_years: 7,
+      lock_in_desc:
+        '专业锁死7年：15岁选定专业后本科严禁转专业，但毕业后全国自由择业/考研/考公',
+      certificate_risk:
+        '第3年转段统考有 5%-10% 挂科退回中专风险；本科毕业证印有“中本贯通”字样',
+      biggest_regret:
+        '前3年在中职校区就读，若孩子自制力极差随波逐流，可能卡在转段考功亏一篑',
+    },
     title: "公办中本贯通（3年中职免学费 + 4年公办应用型本科）",
     batch_id: 'BATCH_2',
     policy_update_month: "每年 4-5 月（各省市中考提前批简章发布期）",
@@ -293,6 +309,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_004",
+    student_pk_profile: {
+      stage_group: 'HIGH_SCHOOL_GAOKAO',
+      duration_years: 3, // 以典型3年制公费专科定向生（或5年制本科）为例
+      total_official_tuition_cny: -12000, // 免学费住宿费，且3年共发约1.2万生活补助
+      living_cost_per_year: 10000,
+      final_degree: '全日制公办统招专科（或5年制本科）毕业证',
+      bianzhi_guarantee: '铁律刚兑：入学签三方协议，毕业直接落实本县乡镇事业编制',
+      starting_monthly_net: 4500,
+      lock_in_years: 6,
+      lock_in_desc:
+        '人事关系锁死6年：毕业后必须在定向乡镇卫生院/农技站连续工作6年，违约记入诚信黑名单',
+      certificate_risk:
+        '医学生入编后若连续考不出《执业（助理）医师证》，将被依法解聘退编并追缴公费',
+      biggest_regret:
+        '21岁毕业后向往大城市繁华，受不了乡镇枯燥与公共卫生填表，强行违约赔付8-10万且毁掉征信',
+    },
     title: "国家公费定向医学生 / 基层农技生（免学费倒贴补助 + 毕业直接入编）",
     batch_id: 'BATCH_2',
     policy_update_month: "每年 5-6 月（高考提前批志愿填报期）",
@@ -499,6 +531,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_006",
+    student_pk_profile: {
+      stage_group: 'CAMPUS_FRESH_GRAD',
+      duration_years: 3, // 特岗3年转编 / 三支一扶2年期满
+      total_official_tuition_cny: -27000, // 发放3000元安家费 + 退还代偿大学学费2.4-3.6万
+      living_cost_per_year: 0, // 服务期每月发2800-5000元财政津贴+五险一金+乡镇周转宿舍
+      final_degree: '正式在编教师（特岗3年期满考核直接入编）或三支一扶期满入编/四项目定向考公资格',
+      bianzhi_guarantee: '高兑现度：特岗教师3年服务期满直接办理县域正式教师事业编；三支一扶享专项入编或定向考公',
+      starting_monthly_net: 5800,
+      lock_in_years: 3,
+      lock_in_desc:
+        '驻扎本省县乡学校或乡镇政府服务2-3年，特岗转编后通常需继续在本县服务满规定年限',
+      certificate_risk:
+        '部分空编已满的县区，三支一扶2年期满不能直接给编，仍需参加定向招考（特岗教师直接转编更稳）',
+      biggest_regret:
+        '听信公考机构忽悠花3.98万报所谓“三支一扶不过退费协议班”，其实考题远比省考简单，80元教材自刷即过',
+    },
     title: "国家基层服务专项：特岗教师 / 高校毕业生“三支一扶”",
     batch_id: 'BATCH_3',
     policy_update_month: "每年 4-6 月（各省招募公告集中发布期）",
@@ -1017,6 +1065,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_011",
+    student_pk_profile: {
+      stage_group: 'HIGH_SCHOOL_GAOKAO',
+      duration_years: 2.5,
+      total_official_tuition_cny: 0, // 入伍后国家全额代偿返还前3年学费（最高8000/年）
+      living_cost_per_year: 10000,
+      final_degree: '全日制公办统招大专毕业证 + 解放军/武警下士军衔',
+      bianzhi_guarantee: '铁律刚兑：大三下学期直接入伍转下士，满12年由政府安排工作(转事业编/国企)',
+      starting_monthly_net: 7500,
+      lock_in_years: 5,
+      lock_in_desc:
+        '至少服役至下士期满（含高校共5-7年），若想拿政府转业安置工作需在部队干满12年',
+      certificate_risk:
+        '在第2.5年入伍前若体格复检或体能联考不合格，将被退回普通专科班失去军士资格',
+      biggest_regret:
+        '受不了部队全封闭军事化管理与禁止长时间玩手机，中途思想滑坡闹退兵面临严厉征信惩戒',
+    },
     title: "定向培养军士（高考专科提前批 · 2.5年公办高校 + 入伍直接授下士军衔）",
     batch_id: 'BATCH_2',
     policy_update_month: "每年 5-6 月（全国征兵网与高考专科提前批）",
@@ -1112,6 +1176,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_012",
+    student_pk_profile: {
+      stage_group: 'HIGH_SCHOOL_GAOKAO',
+      duration_years: 3,
+      total_official_tuition_cny: 18000, // 公办高职3年学费+住宿费约1.8万
+      living_cost_per_year: 11000,
+      final_degree: '全日制公办普通高职（专科）毕业证',
+      bianzhi_guarantee: '高比例校招直签：大三上学期国铁18个铁路局进校直招，签央企正式劳动合同(六险二金)',
+      starting_monthly_net: 7200,
+      lock_in_years: 3,
+      lock_in_desc:
+        '与铁路局机务段/供电段签署3-5年首期央企正式合同，机车乘务员需经历副司机到正司机晋升考',
+      certificate_risk:
+        '在校期间绝对不能挂科补考！铁路局大三秋招网申直接筛掉有挂科记录的学生',
+      biggest_regret:
+        '机务段火车司机与供电段接触网工需承受高频率熬夜跑车与公寓待乘制度，生物钟颠倒',
+    },
     title: "原铁道部直属高职专科：铁道机车运用与维护 / 供电（国铁18个铁路局校招直入）",
     batch_id: 'BATCH_2',
     policy_update_month: "每年 6 月招生 & 10-12 月铁路局校招",
@@ -1205,6 +1285,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_013",
+    student_pk_profile: {
+      stage_group: 'HIGH_SCHOOL_GAOKAO',
+      duration_years: 4,
+      total_official_tuition_cny: 22000, // 公办985/211大学4年学费约2.2万
+      living_cost_per_year: 12000,
+      final_degree: '985 / 211 / 双一流公办重点大学全日制本科双证(与统招生100%一致)',
+      bianzhi_guarantee: '获顶尖名校第一学历，保研、央国企校招与定向选调生考公畅通无阻',
+      starting_monthly_net: 9500,
+      lock_in_years: 4,
+      lock_in_desc:
+        '无毕业去向锁死，但部分高校对专项计划录取至农林/地矿/哲学等冷门专业的学生限制转专业',
+      certificate_risk:
+        '空挂农村学籍而在省城私立中学借读的“假农村生”在省考试院大数据联审中会被直接取消资格',
+      biggest_regret:
+        '只顾看名校光环盲目勾选完全不感兴趣的冷门基础学科，或错过4月25日阳光高考网高校专项网报截止日',
+    },
     title: "重点高校招收农村和脱贫地区学生专项计划（国家专项 / 地方专项 / 高校专项）",
     batch_id: 'BATCH_2',
     policy_update_month: "每年 3-4 月（高校专项4月25日前阳光高考网申报）",
@@ -1312,6 +1408,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_015",
+    student_pk_profile: {
+      stage_group: 'MILITARY_OVERSEAS_EDU',
+      duration_years: 5, // 1年义务兵备考 + 4年军校本科（提干为1.5年士兵+半年任职培训）
+      total_official_tuition_cny: -75000, // 5年全免学费食宿，且累计发放约7.5万义务兵与军校学员津贴！
+      living_cost_per_year: 0, // 部队与军校食宿被装医疗100%国家全包
+      final_degree: '解放军军事院校全日制本科双证 + 现役少尉军官军衔',
+      bianzhi_guarantee: '铁律刚兑：军校毕业直接授少尉军官（排长/技术军官），享军官薪资、住房公积金与免费医疗',
+      starting_monthly_net: 10500,
+      lock_in_years: 8,
+      lock_in_desc:
+        '现役军官须服从全军组织分配（含边海防与野战部队），未满最低服役年限严禁自主退役',
+      certificate_risk:
+        '白天连队体能训练极重，全靠熄灯后熬夜刷题；且5月军事共同科目任何一项挂科即取消文化统考资格',
+      biggest_regret:
+        '高考滑档后入伍以为部队考学很容易，结果缺乏自制力熬夜刷题失败，2年后退伍仍只有高中学历',
+    },
     title: "军队院校面向士兵招生（部队考军校 / 优秀大学生士兵提干）",
     batch_id: 'BATCH_2',
     policy_update_month: "每年 1-3 月部队基层报名 & 6 月全军文化统考",
@@ -1418,6 +1530,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_021",
+    student_pk_profile: {
+      stage_group: 'CAMPUS_FRESH_GRAD',
+      duration_years: 2, // 必须签满2年服务期才解锁考研加10分与定向考公
+      total_official_tuition_cny: -32000, // 0元报名且国家代偿返还大学学费（本专科最高1.6万/年，2年共3.2万）
+      living_cost_per_year: 0, // 服务单位提供免费住宿，每月发放2200-5500元生活津贴完全自给自足
+      final_degree: '《大学生志愿服务西部计划服务鉴定书》+ 3年内考研初试总分+10分 + 公务员四项目定向招录资格',
+      bianzhi_guarantee: '服务满2年享国考/省考1:1-1:3极低竞争比“四项目人员定向岗”，新疆兵团期满留任考编上岸率极高',
+      starting_monthly_net: 6500,
+      lock_in_years: 2,
+      lock_in_desc:
+        '一年一签，但若只干满1年就退出回城，将彻底丧失“考研初试加10分”与“公务员定向特招”两项核心政策红利！',
+      certificate_risk:
+        '6月毕业离校拿到毕业证后才想起报名即彻底丧失资格（每年仅3-5月在校期间开放）',
+      biggest_regret:
+        '在乡镇政府办公室被日常迎检台账消磨了斗志，晚上刷手机放弃了复习，白白浪费了宝贵的考研+10分与定向考公特权',
+    },
     title: "大学生志愿服务西部计划（考研初试加10分 + 定向考公 + 学费代偿）",
     batch_id: 'BATCH_3',
     policy_update_month: "每年 3-5 月（全国项目办与高校团委报名）",
@@ -1930,6 +2058,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_034",
+    student_pk_profile: {
+      stage_group: 'MILITARY_OVERSEAS_EDU',
+      duration_years: 2, // 以最典型的2年制全英文授课硕士（或3年制本科）为例
+      total_official_tuition_cny: -55000, // 免注册学费，且2年申领DSU助学金净补贴约5.5万-8万人民币覆盖吃住
+      living_cost_per_year: 45000, // DSU助学金+免费食堂基本冲抵在意的房租伙食
+      final_degree: 'QS前150意大利公立名校（米理/博洛尼亚/都灵理工等）全日制硕士/本科学位（中留服认证）',
+      bianzhi_guarantee: '留欧起薪1.2-1.8万/月，或回国走海归硕士选调生、人才引进落户与考公',
+      starting_monthly_net: 12000,
+      lock_in_years: 2,
+      lock_in_desc:
+        '宽进严出学分硬约束：第一学年必须修满20-30个CFU学分，否则不仅停发次年助学金，还会被政府追缴首年已发补贴！',
+      certificate_risk:
+        '期末多为教授1对1口试(Esame Orale)，无平时分放水；递签若用临时大额存入的假银行流水会被直接拒签',
+      biggest_regret:
+        '被黑中介忽悠去走“马可波罗计划”白交6-8万私立语言预科费，其实走【国际生英语授课通道】0元语言费即可直录',
+    },
     title: "意大利公立大学免学费 + DSU大区政府助学金留学（本科/硕士）",
     batch_id: 'BATCH_4',
     policy_update_month: "每年 4-8 月（Universitaly 国际生预注册与DSU申请季）",
@@ -2038,6 +2182,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_035",
+    student_pk_profile: {
+      stage_group: 'CAMPUS_FRESH_GRAD',
+      duration_years: 1, // 常规任期1年（可申请留任至2-3年）
+      total_official_tuition_cny: 600, // 仅需个人承担出入境体检与无犯罪公证约600元，培训签证机票国家全包
+      living_cost_per_year: 0, // 海外任教包住宿且每月发800-1000美元免税津贴+1000美元安家费，年净攒5-6万
+      final_degree: '教育部语合中心《国际中文教育志愿者荣誉证书》+ 国家公派海外任教履历',
+      bianzhi_guarantee: '服务期算工龄，回国考特岗/中小学教师或留任海外国际学校/中资出海企业极具优势',
+      starting_monthly_net: 6200,
+      lock_in_years: 1,
+      lock_in_desc:
+        '公派海外任教1-3年，须严格遵守外事纪律与任教学校排课（每周18-24节课+文化活动）',
+      certificate_risk:
+        '一旦6月毕业拿到毕业证离开学校变成社会往届生，即彻底失去高校盖章推荐通道无法报名！',
+      biggest_regret:
+        '大四时不知道语合中心官方免费公派通道，毕业后被黑劳务中介收3.5万卖去东南亚私立学校当月薪4000元的廉价黑外教',
+    },
     title: "教育部语合中心国际中文教育志愿者（国家公派海外任教）",
     batch_id: 'BATCH_4',
     policy_update_month: "每年 10-11 月 & 3-4 月（语合中心分批招募）",
@@ -2774,6 +2934,22 @@ const RAW_VERIFIED_PATHS: VerifiedPath[] = [
   },
   {
     path_id: "PATH_067",
+    student_pk_profile: {
+      stage_group: 'MILITARY_OVERSEAS_EDU',
+      duration_years: 5, // 2年部队义务兵服役 + 3年全日制硕士研究生
+      total_official_tuition_cny: -165000, // 2年退伍发放15-22万退役金+本科全额学费退还，扣除读研3年学费(约2.4万)仍净倒贴约16.5万！
+      living_cost_per_year: 6000, // 前2年部队全包0开销，后3年读研每年有≥6000元国家助学金冲抵生活费
+      final_degree: '985 / 211 名校全日制硕士研究生毕业证 + 硕士学位证（双证与统考生100%一致）',
+      bianzhi_guarantee: '彻底洗掉双非/大专第一学历，享退役大学生士兵定向考公/选调生与央国企校招优待',
+      starting_monthly_net: 13500,
+      lock_in_years: 2,
+      lock_in_desc:
+        '仅前2年义务兵服役期为军事化强制锁定（严禁中途闹退兵拒服兵役！），退伍后读研及硕士毕业完全自由择业',
+      certificate_risk:
+        '2年脱离书本后高数与考研英语极易生疏；且顶尖985经管法热门专项近年也有名校退伍兵竞争，仍需扎实备考',
+      biggest_regret:
+        '入伍后受不了高强度体能闹退兵被按“拒服兵役”除名（终身禁考公考编！），或退伍后挥霍完20万退伍金弃考',
+    },
     title: "退役大学生士兵专项硕士研究生招生计划（先服役2年 → 降分考取全日制名校硕士）",
     batch_id: 'BATCH_3',
     policy_update_month: "每年 9-10 月（研招网退役大学生士兵专项计划网报） & 春秋两季全国征兵季",

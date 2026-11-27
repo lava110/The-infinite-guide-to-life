@@ -1,3 +1,5 @@
+import { VERIFIED_PATHS, getEffectiveStatusLight, type VerifiedPath, type StudentPKProfile } from '../data/verifiedPaths';
+import { STUDENT_COMPARISON_BASELINE } from '../data/studentComparisonBaseline';
 import React, { useState, useMemo } from 'react';
 import {
   GraduationCap,
@@ -10,11 +12,7 @@ import {
   Layers,
 } from 'lucide-react';
 
-export type EduStageGroup =
-  | 'HIGH_SCHOOL_GAOKAO'
-  | 'MILITARY_OVERSEAS_EDU'
-  | 'CAMPUS_FRESH_GRAD'
-  | 'BASELINE';
+type EduStageGroup = StudentPKProfile['stage_group'] | 'BASELINE';
 
 export interface EduPath {
   path_id: string;
@@ -24,6 +22,7 @@ export interface EduPath {
   target_age: string;
   badge: string;
   is_baseline?: boolean;
+  source?: VerifiedPath;
   track_a: {
     duration_years: number;
     total_official_tuition_cny: number; // 在校总学费住宿费（负数代表国家倒贴补贴或代偿学费）
@@ -64,452 +63,42 @@ export const EDU_STAGE_GROUP_LABELS: { id: EduStageGroup; label: string; desc: s
   },
 ];
 
-export const EDU_PK_DATA: EduPath[] = [
-  {
-    path_id: 'PATH_003',
-    title: '公办中本贯通（3年中职免学费 + 4年公办应用型本科）',
-    short_name: '003 公办中本贯通 (7年全日制本科)',
-    stage_group: 'HIGH_SCHOOL_GAOKAO',
-    target_age: '15岁中考分流边缘',
-    badge: '避开高考肉搏 · 省下25万民办学费',
+const EDU_PK_DATA: EduPath[] = VERIFIED_PATHS.flatMap((path) => {
+  const profile = path.student_pk_profile;
+  if (path.pk_arena !== 'STUDENT_PK' || !profile) return [];
+
+  const facts = path.track_a_hard_facts;
+  const pk = path.pk_profile;
+  return [{
+    path_id: path.path_id,
+    title: path.title,
+    short_name: pk.short_name,
+    stage_group: profile.stage_group,
+    target_age: `${facts.age_min}–${facts.age_max}岁`,
+    badge: pk.badge,
+    source: path,
     track_a: {
-      duration_years: 7,
-      total_official_tuition_cny: 24000, // 前3年免学费，后4年公办本科约6000/年
-      living_cost_per_year: 12000,
-      final_degree: '全日制普通本科毕业证(注贯通字样) + 学士学位证',
-      bianzhi_guarantee: '无包分配，市场化高就业率工科/护理/轨交校招',
-      hard_threshold: '试点省市本地户籍 · 中考普高线上下 · 通过第3年转段考',
-      portal_name: '各省市教育考试院中考提前批',
-      portal_url: 'https://www.chsi.com.cn',
+      duration_years: profile.duration_years,
+      total_official_tuition_cny: profile.total_official_tuition_cny,
+      living_cost_per_year: profile.living_cost_per_year,
+      final_degree: profile.final_degree,
+      bianzhi_guarantee: profile.bianzhi_guarantee,
+      hard_threshold: pk.hard_threshold,
+      portal_name: facts.official_portal_name,
+      portal_url: facts.official_portal_url,
     },
     track_b: {
-      starting_monthly_net: 6500,
-      lock_in_years: 7,
-      lock_in_desc:
-        '专业锁死7年：15岁选定专业后本科严禁转专业，但毕业后全国自由择业/考研/考公',
-      certificate_risk:
-        '第3年转段统考有 5%-10% 挂科退回中专风险；本科毕业证印有“中本贯通”字样',
-      biggest_regret:
-        '前3年在中职校区就读，若孩子自制力极差随波逐流，可能卡在转段考功亏一篑',
-      agency_scam_save: 80000,
+      starting_monthly_net: profile.starting_monthly_net,
+      lock_in_years: profile.lock_in_years,
+      lock_in_desc: profile.lock_in_desc,
+      certificate_risk: profile.certificate_risk,
+      biggest_regret: profile.biggest_regret,
+      agency_scam_save: pk.agency_trap_diff,
     },
-    verdict_fit: [
-      '拥有京沪苏浙鲁等试点地户籍，中考预估在普高线边缘（差10-20分或刚过线）',
-      '孩子动手能力尚可、不排斥工科/护理/轨交，但应试刷题能力拼不过重点高中卷王',
-      '家庭不想掏25-35万去读民办高中+民办三本，追求极高教育ROI',
-    ],
-    verdict_avoid: [
-      '孩子在15岁时对所报具体专业（如护理、学前教育）有强烈生理厌恶',
-      '有极深的“名校第一学历情结”，未来非顶尖央企总部或顶级投行不进的家庭',
-    ],
-  },
-  {
-    path_id: 'PATH_004',
-    title: '国家公费定向医学生 / 基层农技生（高职/本科提前批）',
-    short_name: '004 公费定向医农生 (0学费+直接入编)',
-    stage_group: 'HIGH_SCHOOL_GAOKAO',
-    target_age: '18岁高考二本线下/本科段',
-    badge: '大学倒贴补助 · 毕业直入乡镇事业编',
-    track_a: {
-      duration_years: 3, // 以典型3年制公费专科定向生（或5年制本科）为例
-      total_official_tuition_cny: -12000, // 免学费住宿费，且3年共发约1.2万生活补助
-      living_cost_per_year: 10000,
-      final_degree: '全日制公办统招专科（或5年制本科）毕业证',
-      bianzhi_guarantee: '铁律刚兑：入学签三方协议，毕业直接落实本县乡镇事业编制',
-      hard_threshold: '定向县本地户籍 · 高考提前批填报 · 签署6年基层服务协议',
-      portal_name: '省教育考试院提前批 / 阳光高考',
-      portal_url: 'https://gaokao.chsi.com.cn',
-    },
-    track_b: {
-      starting_monthly_net: 4500,
-      lock_in_years: 6,
-      lock_in_desc:
-        '人事关系锁死6年：毕业后必须在定向乡镇卫生院/农技站连续工作6年，违约记入诚信黑名单',
-      certificate_risk:
-        '医学生入编后若连续考不出《执业（助理）医师证》，将被依法解聘退编并追缴公费',
-      biggest_regret:
-        '21岁毕业后向往大城市繁华，受不了乡镇枯燥与公共卫生填表，强行违约赔付8-10万且毁掉征信',
-      agency_scam_save: 25000,
-    },
-    verdict_fit: [
-      '高考分数卡在二本线下、公办大专线上，家里经济拮据、急需“毕业即有铁饭碗”托底',
-      '孩子性格沉稳恋家，愿意留在老家县城/乡镇过安稳日子，不向往北上广深漂泊',
-      '看重“公办事业编制+五险一金”的终身确定性，胜过看重高昂账面月薪',
-    ],
-    verdict_avoid: [
-      '孩子心气极高、渴望去一二线大城市闯荡或毕业后立刻脱产考全日制研究生',
-      '晕血、极度排斥基层医疗护理或农业下乡工作',
-    ],
-  },
-  {
-    path_id: 'PATH_011',
-    title: '定向培养军士（高考专科提前批 · 2.5年公办高校 + 入伍直接授下士军衔）',
-    short_name: '011 定向培养军士 (2.5年高校+授下士衔)',
-    stage_group: 'HIGH_SCHOOL_GAOKAO',
-    target_age: '18-20岁高考专科提前批',
-    badge: '退还最高2.4万学费 · 大三起月入7000+',
-    track_a: {
-      duration_years: 2.5,
-      total_official_tuition_cny: 0, // 入伍后国家全额代偿返还前3年学费（最高8000/年）
-      living_cost_per_year: 10000,
-      final_degree: '全日制公办统招大专毕业证 + 解放军/武警下士军衔',
-      bianzhi_guarantee: '铁律刚兑：大三下学期直接入伍转下士，满12年由政府安排工作(转事业编/国企)',
-      hard_threshold: '未满20周岁应届高中生 · 高考专科提前批 · 通过征兵体检与政审',
-      portal_name: '全国征兵网 / 各省高考专科提前批',
-      portal_url: 'https://www.gfbzb.gov.cn',
-    },
-    track_b: {
-      starting_monthly_net: 7500,
-      lock_in_years: 5,
-      lock_in_desc:
-        '至少服役至下士期满（含高校共5-7年），若想拿政府转业安置工作需在部队干满12年',
-      certificate_risk:
-        '在第2.5年入伍前若体格复检或体能联考不合格，将被退回普通专科班失去军士资格',
-      biggest_regret:
-        '受不了部队全封闭军事化管理与禁止长时间玩手机，中途思想滑坡闹退兵面临严厉征信惩戒',
-      agency_scam_save: 65000,
-    },
-    verdict_fit: [
-      '高考320-450分（二本线下）、身体素质好，不想读昂贵民办本科毕业即失业的男生/女生',
-      '希望21岁起就每月实发7000-8500元且部队包吃住、国家全额退还大学学费的工薪家庭',
-    ],
-    verdict_avoid: [
-      '高度近视（裸眼低于4.5且做过违规晶体手术）、纹身超标或直系亲属政审不过关者',
-      '散漫成性、抗拒部队纪律与体能训练的考生',
-    ],
-  },
-  {
-    path_id: 'PATH_012',
-    title: '原铁道部直属高职专科：铁道机车运用与维护 / 供电（国铁18个铁路局校招直入）',
-    short_name: '012 原铁道部直属高职 (国铁18局校招)',
-    stage_group: 'HIGH_SCHOOL_GAOKAO',
-    target_age: '18岁高考专科批 & 大三校招',
-    badge: '3年学费仅1.8万 · 大三校招直签铁路局',
-    track_a: {
-      duration_years: 3,
-      total_official_tuition_cny: 18000, // 公办高职3年学费+住宿费约1.8万
-      living_cost_per_year: 11000,
-      final_degree: '全日制公办普通高职（专科）毕业证',
-      bianzhi_guarantee: '高比例校招直签：大三上学期国铁18个铁路局进校直招，签央企正式劳动合同(六险二金)',
-      hard_threshold: '18-22岁 · 严禁色盲色弱 · 必须认准原铁道部老牌公办铁道高职6大核心专业',
-      portal_name: '中国铁路人才招聘网 / 各省高考专科批',
-      portal_url: 'https://rczp.china-railway.com.cn',
-    },
-    track_b: {
-      starting_monthly_net: 7200,
-      lock_in_years: 3,
-      lock_in_desc:
-        '与铁路局机务段/供电段签署3-5年首期央企正式合同，机车乘务员需经历副司机到正司机晋升考',
-      certificate_risk:
-        '在校期间绝对不能挂科补考！铁路局大三秋招网申直接筛掉有挂科记录的学生',
-      biggest_regret:
-        '机务段火车司机与供电段接触网工需承受高频率熬夜跑车与公寓待乘制度，生物钟颠倒',
-      agency_scam_save: 90000,
-    },
-    verdict_fit: [
-      '高考380-470分理科生、辨色力完全正常，想用不到2万学费换取“央企正式工+六险二金”的家庭',
-      '认准石家庄铁路职院、武汉铁院、南京铁院、湖南铁院等原铁道部老牌公办专科的务实考生',
-    ],
-    verdict_avoid: [
-      '有任何轻微色弱/色盲（铁路机务/信号体检一票否决，切勿误报！）',
-      '轻信黑中介“交10万免试安排进高铁当乘务员/正式工”骗局的家长',
-    ],
-  },
-  {
-    path_id: 'PATH_013',
-    title: '重点高校招收农村和脱贫地区学生专项计划（国家专项 / 地方专项 / 高校专项）',
-    short_name: '013 农村三大专项 (降15-50分进985/211)',
-    stage_group: 'HIGH_SCHOOL_GAOKAO',
-    target_age: '16-22岁农村户籍高考考生',
-    badge: '0元申报 · 降分15-50分录取公办985/211',
-    track_a: {
-      duration_years: 4,
-      total_official_tuition_cny: 22000, // 公办985/211大学4年学费约2.2万
-      living_cost_per_year: 12000,
-      final_degree: '985 / 211 / 双一流公办重点大学全日制本科双证(与统招生100%一致)',
-      bianzhi_guarantee: '获顶尖名校第一学历，保研、央国企校招与定向选调生考公畅通无阻',
-      hard_threshold: '严格执行“户籍+学籍+实际就读”连续满3年三统一 · 高校专项须4月25日前网报',
-      portal_name: '教育部阳光高考特殊类型招生平台',
-      portal_url: 'https://gaokao.chsi.com.cn/gxzxbm',
-    },
-    track_b: {
-      starting_monthly_net: 9500,
-      lock_in_years: 4,
-      lock_in_desc:
-        '无毕业去向锁死，但部分高校对专项计划录取至农林/地矿/哲学等冷门专业的学生限制转专业',
-      certificate_risk:
-        '空挂农村学籍而在省城私立中学借读的“假农村生”在省考试院大数据联审中会被直接取消资格',
-      biggest_regret:
-        '只顾看名校光环盲目勾选完全不感兴趣的冷门基础学科，或错过4月25日阳光高考网高校专项网报截止日',
-      agency_scam_save: 45000,
-    },
-    verdict_fit: [
-      '父母及本人为实施区域农村户籍、且高中3年真正在本县中学实际就读的寒门学子',
-      '高考成绩在一本线/特控线附近或略高，希望利用法定降分政策逆袭985/211公办名校的家庭',
-    ],
-    verdict_avoid: [
-      '学籍在县中但人长期在省城中学借读的“人籍分离”考生（严查必退档）',
-      '听信机构花3-5万买所谓“专项计划内部降分指标”的家长',
-    ],
-  },
-  {
-    path_id: 'PATH_015',
-    title: '军队院校面向士兵招生（部队考军校 / 优秀大学生士兵提干）',
-    short_name: '015 部队考军校/提干 (授少尉军官衔)',
-    stage_group: 'MILITARY_OVERSEAS_EDU',
-    target_age: '17-24岁高中/在校/毕业入伍士兵',
-    badge: '0学费带薪读军校 · 毕业授少尉军官衔',
-    track_a: {
-      duration_years: 5, // 1年义务兵备考 + 4年军校本科（提干为1.5年士兵+半年任职培训）
-      total_official_tuition_cny: -75000, // 5年全免学费食宿，且累计发放约7.5万义务兵与军校学员津贴！
-      living_cost_per_year: 0, // 部队与军校食宿被装医疗100%国家全包
-      final_degree: '解放军军事院校全日制本科双证 + 现役少尉军官军衔',
-      bianzhi_guarantee: '铁律刚兑：军校毕业直接授少尉军官（排长/技术军官），享军官薪资、住房公积金与免费医疗',
-      hard_threshold: '高中/在校生≤22岁(大专毕业≤24岁) · 入伍满1年 · 5月军事共同科目全优+6月全军统考',
-      portal_name: '全国征兵网（国防部征兵办公室）',
-      portal_url: 'https://www.gfbzb.gov.cn',
-    },
-    track_b: {
-      starting_monthly_net: 10500,
-      lock_in_years: 8,
-      lock_in_desc:
-        '现役军官须服从全军组织分配（含边海防与野战部队），未满最低服役年限严禁自主退役',
-      certificate_risk:
-        '白天连队体能训练极重，全靠熄灯后熬夜刷题；且5月军事共同科目任何一项挂科即取消文化统考资格',
-      biggest_regret:
-        '高考滑档后入伍以为部队考学很容易，结果缺乏自制力熬夜刷题失败，2年后退伍仍只有高中学历',
-      agency_scam_save: 110000,
-    },
-    verdict_fit: [
-      '17-22岁高考发挥失常但高中数理化功底扎实、体能充沛，渴望“不花家里一分钱实现军官阶层跨越”的青年',
-      '24岁以内全日制大专/本科毕业参军，瞄准专升本军校或大学生士兵提干的硬核考生',
-    ],
-    verdict_avoid: [
-      '截至报考当年1月1日已超龄（高中22岁/大专24岁）或体能考核（3000米/引体向上/射击）不及格者',
-      '轻信骗子“花10万找部队关系保送考上军校/直接提干”的家长',
-    ],
-  },
-  {
-    path_id: 'PATH_067',
-    title: '退役大学生士兵专项硕士研究生招生计划（先服役2年 → 降分考取全日制名校硕士）',
-    short_name: '067 退役大学生士兵专项考研 (攒20万+降分读985硕)',
-    stage_group: 'MILITARY_OVERSEAS_EDU',
-    target_age: '18-24岁高校在校/应届入伍',
-    badge: '攒15-22万退伍金 · 复试线降20-60分读985双证硕',
-    track_a: {
-      duration_years: 5, // 2年部队义务兵服役 + 3年全日制硕士研究生
-      total_official_tuition_cny: -165000, // 2年退伍发放15-22万退役金+本科全额学费退还，扣除读研3年学费(约2.4万)仍净倒贴约16.5万！
-      living_cost_per_year: 6000, // 前2年部队全包0开销，后3年读研每年有≥6000元国家助学金冲抵生活费
-      final_degree: '985 / 211 名校全日制硕士研究生毕业证 + 硕士学位证（双证与统考生100%一致）',
-      bianzhi_guarantee: '彻底洗掉双非/大专第一学历，享退役大学生士兵定向考公/选调生与央国企校招优待',
-      hard_threshold: '18-24岁高校学生入伍服满2年义务兵役 · 持《入伍批准书》与《退出现役证》报研招网专项',
-      portal_name: '中国研究生招生信息网（研招网专项计划专栏）',
-      portal_url: 'https://yz.chsi.com.cn',
-    },
-    track_b: {
-      starting_monthly_net: 13500,
-      lock_in_years: 2,
-      lock_in_desc:
-        '仅前2年义务兵服役期为军事化强制锁定（严禁中途闹退兵拒服兵役！），退伍后读研及硕士毕业完全自由择业',
-      certificate_risk:
-        '2年脱离书本后高数与考研英语极易生疏；且顶尖985经管法热门专项近年也有名校退伍兵竞争，仍需扎实备考',
-      biggest_regret:
-        '入伍后受不了高强度体能闹退兵被按“拒服兵役”除名（终身禁考公考编！），或退伍后挥霍完20万退伍金弃考',
-      agency_scam_save: 42800,
-    },
-    verdict_fit: [
-      '普通二本/民办三本/大专在读或应届生，受困于第一学历歧视或一战考研失利，想用2年军旅换“20万退伍金+降20-60分进985全日制硕士”的青年',
-      '大专生走“2年当兵 → 免试专升本读公办本科 → 退役士兵专项考985硕士”实现零成本学历三级跳的寒门学子',
-    ],
-    verdict_avoid: [
-      '体能极差或心理抗压弱、入伍后可能闹退兵的青年（拒服兵役将终身禁考公考编并处巨额罚款）',
-      '轻信培训机构收3-5万吹嘘“内部兵役运作+退役士兵专项保录名额”的考生家长',
-    ],
-  },
-  {
-    path_id: 'PATH_034',
-    title: '意大利公立大学免学费 + DSU大区政府助学金留学（本科/硕士）',
-    short_name: '034 意大利公立免学费+DSU助学金留学',
-    stage_group: 'MILITARY_OVERSEAS_EDU',
-    target_age: '18-26岁高考≥400分申本 / 本科申硕',
-    badge: '公立0学费 + 每年领6000欧政府助学金',
-    track_a: {
-      duration_years: 2, // 以最典型的2年制全英文授课硕士（或3年制本科）为例
-      total_official_tuition_cny: -55000, // 免注册学费，且2年申领DSU助学金净补贴约5.5万-8万人民币覆盖吃住
-      living_cost_per_year: 45000, // DSU助学金+免费食堂基本冲抵在意的房租伙食
-      final_degree: 'QS前150意大利公立名校（米理/博洛尼亚/都灵理工等）全日制硕士/本科学位（中留服认证）',
-      bianzhi_guarantee: '留欧起薪1.2-1.8万/月，或回国走海归硕士选调生、人才引进落户与考公',
-      hard_threshold: '申本须高考≥400分 / 申硕须本科双证(不卡双非) · 雅思6.0 · 每年修满规定学分(CFU)',
-      portal_name: '意大利大学与研究部官方预注册门户 (Universitaly)',
-      portal_url: 'https://www.universitaly.it',
-    },
-    track_b: {
-      starting_monthly_net: 12000,
-      lock_in_years: 2,
-      lock_in_desc:
-        '宽进严出学分硬约束：第一学年必须修满20-30个CFU学分，否则不仅停发次年助学金，还会被政府追缴首年已发补贴！',
-      certificate_risk:
-        '期末多为教授1对1口试(Esame Orale)，无平时分放水；递签若用临时大额存入的假银行流水会被直接拒签',
-      biggest_regret:
-        '被黑中介忽悠去走“马可波罗计划”白交6-8万私立语言预科费，其实走【国际生英语授课通道】0元语言费即可直录',
-      agency_scam_save: 50000,
-    },
-    verdict_fit: [
-      '普通二本考研失利或高考400-520分，家里掏不起英美澳港30-50万学费，想用3-4万启动垫付金读世界名校的学子',
-      '学习自律性强，能确保每年按时修够学分稳拿6000-8000欧元大区政府DSU助学金的人',
-    ],
-    verdict_avoid: [
-      '想靠混日子水文凭的人（修不够学分会被大区政府依法追讨退还已发放的几千欧元助学金！）',
-      '父母银行卡近6个月无正常流水、试图在签证前几天突然存入5万块假流水的人',
-    ],
-  },
-  {
-    path_id: 'PATH_021',
-    title: '大学生志愿服务西部计划（考研初试加10分 + 定向考公 + 学费代偿）',
-    short_name: '021 大学生西部计划 (考研+10分/学费代偿)',
-    stage_group: 'CAMPUS_FRESH_GRAD',
-    target_age: '21-25岁大四/研一应届生(3-5月校内网报)',
-    badge: '考研初试总分+10分 · 退还最高4.8万学费',
-    track_a: {
-      duration_years: 2, // 必须签满2年服务期才解锁考研加10分与定向考公
-      total_official_tuition_cny: -32000, // 0元报名且国家代偿返还大学学费（本专科最高1.6万/年，2年共3.2万）
-      living_cost_per_year: 0, // 服务单位提供免费住宿，每月发放2200-5500元生活津贴完全自给自足
-      final_degree: '《大学生志愿服务西部计划服务鉴定书》+ 3年内考研初试总分+10分 + 公务员四项目定向招录资格',
-      bianzhi_guarantee: '服务满2年享国考/省考1:1-1:3极低竞争比“四项目人员定向岗”，新疆兵团期满留任考编上岸率极高',
-      hard_threshold: '100%锁死当年统招应届本专科毕业生或在读研究生 · 每年3-5月毕业离校前经校团委盖章选拔',
-      portal_name: '大学生志愿服务西部计划信息系统（共青团中央）',
-      portal_url: 'https://xibu.youth.cn',
-    },
-    track_b: {
-      starting_monthly_net: 6500,
-      lock_in_years: 2,
-      lock_in_desc:
-        '一年一签，但若只干满1年就退出回城，将彻底丧失“考研初试加10分”与“公务员定向特招”两项核心政策红利！',
-      certificate_risk:
-        '6月毕业离校拿到毕业证后才想起报名即彻底丧失资格（每年仅3-5月在校期间开放）',
-      biggest_regret:
-        '在乡镇政府办公室被日常迎检台账消磨了斗志，晚上刷手机放弃了复习，白白浪费了宝贵的考研+10分与定向考公特权',
-      agency_scam_save: 12000,
-    },
-    verdict_fit: [
-      '大四考研一战失利或考公落榜的普通二本/大专应届生，想0成本拿下“考研初试总分+10分”与“定向考公特招池”的人',
-      '大学背有国家助学贷款（服务满2-3年国家直接代偿3.2万-4.8万学费）的寒门应届毕业生',
-    ],
-    verdict_avoid: [
-      '已经毕业离校超过1年的社会往届生（系统100%锁死应届生校团委审核通道）',
-      '只打算去西部体验1年就回城的人（未满2年无任何考研加分与定向考公资格）',
-    ],
-  },
-  {
-    path_id: 'PATH_006',
-    title: '国家基层服务专项：特岗教师 / 高校毕业生“三支一扶”',
-    short_name: '006 特岗教师 / 三支一扶 (学费代偿+期满入编)',
-    stage_group: 'CAMPUS_FRESH_GRAD',
-    target_age: '21-26岁应届及择业期高校毕业生',
-    badge: '特岗3年直接转事业编 · 代偿最高3.6万学费',
-    track_a: {
-      duration_years: 3, // 特岗3年转编 / 三支一扶2年期满
-      total_official_tuition_cny: -27000, // 发放3000元安家费 + 退还代偿大学学费2.4-3.6万
-      living_cost_per_year: 0, // 服务期每月发2800-5000元财政津贴+五险一金+乡镇周转宿舍
-      final_degree: '正式在编教师（特岗3年期满考核直接入编）或三支一扶期满入编/四项目定向考公资格',
-      bianzhi_guarantee: '高兑现度：特岗教师3年服务期满直接办理县域正式教师事业编；三支一扶享专项入编或定向考公',
-      hard_threshold: '18-30岁全日制大专/本科毕业生 · 严卡应届或2-3年择业期未就业身份',
-      portal_name: '人社部三支一扶专栏 / 各省人事考试网',
-      portal_url: 'http://www.mohrss.gov.cn',
-    },
-    track_b: {
-      starting_monthly_net: 5800,
-      lock_in_years: 3,
-      lock_in_desc:
-        '驻扎本省县乡学校或乡镇政府服务2-3年，特岗转编后通常需继续在本县服务满规定年限',
-      certificate_risk:
-        '部分空编已满的县区，三支一扶2年期满不能直接给编，仍需参加定向招考（特岗教师直接转编更稳）',
-      biggest_regret:
-        '听信公考机构忽悠花3.98万报所谓“三支一扶不过退费协议班”，其实考题远比省考简单，80元教材自刷即过',
-      agency_scam_save: 30000,
-    },
-    verdict_fit: [
-      '21-26岁刚毕业或择业期内，省考100:1落榜、希望绕开申论死卷降维拿事业编的二本/大专毕业生',
-      '需要国家代偿退还大学助学贷款（最高3.6万）且立刻有五险一金与宿舍托底的毕业生',
-    ],
-    verdict_avoid: [
-      '已毕业多年且缴纳过企业社保的大龄社会人（多数省份严卡应届与择业期资格）',
-      '完全无法接受乡镇生活环境的城市享乐型人群',
-    ],
-  },
-  {
-    path_id: 'PATH_035',
-    title: '教育部语合中心国际中文教育志愿者（国家公派海外任教）',
-    short_name: '035 语合中心公派国际中文志愿者 (应届)',
-    stage_group: 'CAMPUS_FRESH_GRAD',
-    target_age: '21-26岁大四应届或在读研究生',
-    badge: '国家公派包机票住宿 · 月发800-1000美元免税津贴',
-    track_a: {
-      duration_years: 1, // 常规任期1年（可申请留任至2-3年）
-      total_official_tuition_cny: 600, // 仅需个人承担出入境体检与无犯罪公证约600元，培训签证机票国家全包
-      living_cost_per_year: 0, // 海外任教包住宿且每月发800-1000美元免税津贴+1000美元安家费，年净攒5-6万
-      final_degree: '教育部语合中心《国际中文教育志愿者荣誉证书》+ 国家公派海外任教履历',
-      bianzhi_guarantee: '服务期算工龄，回国考特岗/中小学教师或留任海外国际学校/中资出海企业极具优势',
-      hard_threshold: '严卡大四应届毕业前（10-11月或3-4月）或在读研期间经本校教务处盖章推荐 · 英语四级≥425/普话达标',
-      portal_name: '教育部中外语言交流合作中心项目管理平台',
-      portal_url: 'https://pmplatform.chinese.cn',
-    },
-    track_b: {
-      starting_monthly_net: 6200,
-      lock_in_years: 1,
-      lock_in_desc:
-        '公派海外任教1-3年，须严格遵守外事纪律与任教学校排课（每周18-24节课+文化活动）',
-      certificate_risk:
-        '一旦6月毕业拿到毕业证离开学校变成社会往届生，即彻底失去高校盖章推荐通道无法报名！',
-      biggest_regret:
-        '大四时不知道语合中心官方免费公派通道，毕业后被黑劳务中介收3.5万卖去东南亚私立学校当月薪4000元的廉价黑外教',
-      agency_scam_save: 35000,
-    },
-    verdict_fit: [
-      '大四在读或研一研二在读的文科/外语/教育/中文类学生（含二本与民办本科），想0中介费公派合法出海攒下5-6万免税第一桶金的人',
-      '向往跨文化教学体验、希望国家全额报销往返国际机票与海外医疗保险的应届生',
-    ],
-    verdict_avoid: [
-      '已经毕业离校的社会往届生（无高校教务处推荐通道，社会成人请改走 PATH_056 iTalki独立中文教师）',
-      '误以为语合中心志愿者也享受全国统一考研初试加10分的人（考研+10分请选 PATH_021 西部计划或 PATH_006 三支一扶）',
-    ],
-  },
-  {
-    path_id: 'PATH_BASELINE',
-    title: '【对照组】常规盲目硬挤路线（民办普高 → 民办三本 → 毕业海投/自费脱产二战）',
-    short_name: '⚠️ 对照组：掏空家底读民办普高/民办三本',
-    stage_group: 'BASELINE',
-    target_age: '15-22岁盲目从众家庭',
-    badge: '高昂沉没成本 · 毕业无编无技能',
-    is_baseline: true,
-    track_a: {
-      duration_years: 7,
-      total_official_tuition_cny: 260000, // 3年民办普高14万 + 4年民办本科12万
-      living_cost_per_year: 18000,
-      final_degree: '民办本科（原三本/独立学院）文凭',
-      bianzhi_guarantee: '0保障，毕业直接卷入千万应届生失业潮与申论100:1独木桥',
-      hard_threshold: '高额家庭现金流持续输血（7年含生活费总耗近39万）',
-      portal_name: '常规高价民办批次',
-    },
-    track_b: {
-      starting_monthly_net: 4500,
-      lock_in_years: 0,
-      lock_in_desc:
-        '名义上完全自由，实则因缺乏硬技能与编制保护，陷入“脱不下长衫”的求职困境',
-      certificate_risk:
-        '民办文凭在考编与大厂简历关无优势，极易沦为二战、三战全职在家啃老备考族',
-      biggest_regret:
-        '掏空父母30多万养老钱换来一张缺乏竞争力的文凭，25岁时还要靠家里贴补房租生活费',
-      agency_scam_save: 0,
-    },
-    verdict_fit: [
-      '家庭资产丰厚（50万教育支出毫无压力），仅需一张本科文凭继承家业或纯消费型读书',
-    ],
-    verdict_avoid: [
-      '普通工薪/农村/县城家庭，指望靠砸锅卖铁甚或借债读高价民办学校实现阶层跃迁',
-    ],
-  },
-];
+    verdict_fit: pk.verdict_fit,
+    verdict_avoid: pk.verdict_avoid,
+  }];
+});
 
 interface StudentPathPKMatrixProps {
   selectedStudentIds?: string[];
@@ -561,14 +150,11 @@ export const StudentPathPKMatrix: React.FC<StudentPathPKMatrixProps> = ({
     setInternalSelectedIds(ids);
   };
 
-  const baselinePath = useMemo(
-    () => EDU_PK_DATA.find((p) => p.is_baseline)!,
-    []
-  );
+  const baselinePath: EduPath = STUDENT_COMPARISON_BASELINE;
 
   const displayedPaths = useMemo(() => {
     const chosen = EDU_PK_DATA.filter(
-      (p) => !p.is_baseline && selectedIds.includes(p.path_id)
+      (p) => selectedIds.includes(p.path_id)
     );
     if (showBaselineColumn) {
       return [...chosen.slice(0, 3), baselinePath];
@@ -637,7 +223,7 @@ export const StudentPathPKMatrix: React.FC<StudentPathPKMatrixProps> = ({
 
   // 自动识别当前对比中最经济的升学路径（非对照组中供读净支出最低，若同为倒贴则比第8年末家庭净资产）
   const bestRoiPathId = useMemo(() => {
-    const nonBaseline = timeline8Yr.filter((m) => m.path_id !== 'PATH_BASELINE');
+    const nonBaseline = timeline8Yr.filter((m) => m.path_id !== STUDENT_COMPARISON_BASELINE.path_id);
     if (nonBaseline.length === 0) return null;
     const sorted = [...nonBaseline].sort((a, b) => {
       if (a.totalStudyCost !== b.totalStudyCost) {
@@ -656,7 +242,7 @@ export const StudentPathPKMatrix: React.FC<StudentPathPKMatrixProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mb-1.5">
               <span className="text-blue-400 font-semibold">
-                学生升学与应届分流 · 8年家庭总账 PK 沙盘（共收录 11 条专属升学/应届通道）
+                学生升学与应届分流 · 8年家庭总账 PK 沙盘（共收录 {EDU_PK_DATA.length} 条专属升学/应届通道）
               </span>
               <span aria-hidden="true">·</span>
               <span>已与“成人转行PK”彻底解耦</span>
@@ -939,6 +525,9 @@ export const StudentPathPKMatrix: React.FC<StudentPathPKMatrixProps> = ({
       >
         {displayedPaths.map((path, idx) => {
           const sim = timeline8Yr[idx];
+          const verification = path.source && getEffectiveStatusLight(path.source);
+          const facts = path.source?.track_a_hard_facts;
+          const reality = path.source?.track_b_reality_slice;
           const netAdvantageVsBaseline =
             sim.familyNetPositionAtYr8 - baselineMetrics.familyNetPositionAtYr8;
           const isBestRoi = path.path_id === bestRoiPathId;
@@ -970,6 +559,12 @@ export const StudentPathPKMatrix: React.FC<StudentPathPKMatrixProps> = ({
                   <h3 className="text-lg font-bold text-white leading-snug">
                     {path.short_name}
                   </h3>
+                  {verification && verification.effectiveLight !== 'GREEN' && (
+                    <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-950/40 p-2 text-xs text-amber-200">
+                      {verification.degradeReason && <div>{verification.degradeReason}</div>}
+                      政策/链接待复核，请以官方门户最新公告为准。
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-5 space-y-4">
@@ -1078,9 +673,35 @@ export const StudentPathPKMatrix: React.FC<StudentPathPKMatrixProps> = ({
                     <div className="pt-2 border-t border-slate-800/60">
                       <span className="text-slate-500 block mb-0.5">准入铁门槛：</span>
                       <span className="text-slate-300">{path.track_a.hard_threshold}</span>
+                      {facts && (
+                        <p className="mt-1 text-slate-400">
+                          学历要求 {facts.education_min} · 体检 {facts.physical_constraints.join(' / ') || '以简章为准'}
+                        </p>
+                      )}
                     </div>
+                    {facts && (
+                      <div className="pt-2 border-t border-slate-800/60">
+                        <div className="text-slate-500">台账官方裸价</div>
+                        <div className="text-slate-200">
+                          ¥{facts.official_zero_markup_cost_cny.total_min.toLocaleString()}–
+                          ¥{facts.official_zero_markup_cost_cny.total_max.toLocaleString()}
+                        </div>
+                        <ul className="mt-1 space-y-1 text-slate-400">
+                          {facts.official_zero_markup_cost_cny.breakdown.map(({ item, cost_cny }) => (
+                            <li key={item}>{item} · {cost_cny}</li>
+                          ))}
+                        </ul>
+                        <ul className="mt-2 space-y-1 text-slate-400">
+                          {facts.l1_l2_sources.map((source) => (
+                            <li key={source.doc_name}>{source.level} · {source.doc_name}（{source.authority}）</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between gap-2">
-                      <span className="text-slate-500 shrink-0">官方门户：</span>
+                      <span className="text-slate-500 shrink-0">
+                        {facts?.portal_tier === 'COMMERCIAL_FIRST_PARTY' ? '商业平台一手入口' : '官方门户'}
+                      </span>
                       {path.track_a.portal_url ? (
                         <a
                           href={path.track_a.portal_url}
@@ -1101,6 +722,33 @@ export const StudentPathPKMatrix: React.FC<StudentPathPKMatrixProps> = ({
 
                   {/* 轨 B 契约枷锁与暗雷对撞 */}
                   <div className="space-y-2.5 text-xs bg-amber-950/10 p-4 rounded-xl border border-amber-500/20">
+                    {reality && (
+                      <>
+                        <p className="rounded border border-amber-500/30 p-2 text-amber-200">
+                          {reality.mandatory_disclaimer}
+                        </p>
+                        <div>
+                          <div className="font-semibold text-slate-300">分阶段月净收入</div>
+                          <ul className="mt-1 space-y-1 text-slate-400">
+                            {reality.net_income_stages.map(({ stage, monthly_cny_range: [min, max] }) => (
+                              <li key={stage}>
+                                {stage} · ¥{min.toLocaleString()}–¥{max.toLocaleString()}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div>
+                          <div className="font-semibold text-rose-300">劝退红线</div>
+                          <ul className="mt-1 list-disc space-y-1 pl-4 text-slate-300">
+                            {reality.deal_breakers.map((rule) => <li key={rule}>{rule}</li>)}
+                          </ul>
+                        </div>
+                        <div className="text-amber-100">
+                          典型中介报价 ¥{reality.anti_scam_mirror.typical_agency_quote_cny[0].toLocaleString()}–
+                          ¥{reality.anti_scam_mirror.typical_agency_quote_cny[1].toLocaleString()}
+                        </div>
+                      </>
+                    )}
                     <div>
                       <span className="text-amber-400/90 font-semibold block mb-0.5">
                         青春锁定期与契约代价 (轨B)：

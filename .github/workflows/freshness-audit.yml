@@ -22,16 +22,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
 
       - name: Run freshness & dead-link audit
         id: audit
         shell: bash
         run: |
           set -o pipefail
-          npx tsx scripts/check-freshness.ts | tee audit-report.txt
+          npm run check:freshness | tee audit-report.txt
 
       - name: Commit updated link health snapshot
         run: |

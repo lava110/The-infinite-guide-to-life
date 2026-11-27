@@ -1,3 +1,6 @@
+import type { PathBudget } from '../../shared/budget.ts';
+import type { VerifiedPath } from '../data/schema.ts';
+
 export interface AdvisorConstraints {
   dailyHome: boolean;
   freeBoard: boolean;
@@ -15,10 +18,16 @@ export interface AdvisorDiagnoseRequest {
   constraints: AdvisorConstraints;
 }
 
+export interface PathEligibility {
+  status: 'eligible' | 'ineligible' | 'pending';
+  conflicts: string[];
+  missing: string[];
+}
+
 export interface HydratedRecommendedPath {
   path_id: string;
   fit_tier: 'PRIMARY' | 'ALTERNATIVE' | 'BACKUP';
-  fit_score: number;
+  fit_score: number | null;
   why_it_fits: string;
   hard_cost_and_runway_check: string;
   top_deal_breaker_warning: string;
@@ -48,6 +57,10 @@ export interface HydratedRecommendedPath {
     last_verified_date: string;
     total_prep_and_family_burn: number;
     cash_gap_cny: number;
+    budget: PathBudget;
+    eligibility: PathEligibility;
+    hard_facts: VerifiedPath['track_a_hard_facts'];
+    reality: VerifiedPath['track_b_reality_slice'];
   };
 }
 
@@ -55,10 +68,13 @@ export interface HydratedExcludedPath {
   path_id: string;
   title: string;
   reason: string;
+  eligibility: PathEligibility;
+  budget: PathBudget;
 }
 
 export interface AdvisorDiagnoseResponse {
   model: string;
+  source: 'ai' | 'rules';
   generated_at: string;
   library_size: number;
   situation_summary: string;
@@ -73,6 +89,9 @@ export interface AdvisorDiagnoseResponse {
 export interface AdvisorFollowUpRequest {
   question: string;
   situationText: string;
+  age?: number | null;
+  education?: string;
+  constraints?: AdvisorConstraints;
   budgetCny: number;
   monthlyFamilyBurn: number;
   recommendedPathIds: string[];
@@ -81,6 +100,7 @@ export interface AdvisorFollowUpRequest {
 
 export interface AdvisorFollowUpResponse {
   model: string;
+  source: 'ai' | 'rules';
   generated_at: string;
   answer: string;
   cited_paths: Array<{
@@ -88,5 +108,9 @@ export interface AdvisorFollowUpResponse {
     title: string;
     short_name: string;
     official_portal_url: string;
+    official_cost_min: number;
+    official_cost_max: number;
+    eligibility: PathEligibility;
+    budget: PathBudget;
   }>;
 }

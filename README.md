@@ -28,8 +28,10 @@
 
 ### 1. 安装依赖
 
+使用 Node.js 22 和 npm，按仓库锁文件安装依赖。
+
 ```bash
-npm install
+npm ci
 ```
 
 ### 2. 配置环境变量
@@ -62,3 +64,5 @@ npm run dev
 | `npm run lint` | 执行 TypeScript 全量类型校验 (`tsc --noEmit`) |
 | `npm run audit:paths` | 执行全库路径 Zod Schema、白名单、唯一性与时效门禁审计 |
 | `npm run check:links` | 对全库官方门户执行真实 HTTP 链路探测并更新 `src/data/linkHealthReport.json` |
+
+发布检查在每次 PR 和推送到 `main` 时运行。构建后可在本地执行 `bash scripts/smoke-production.sh` 验证生产服务的 `/api/health`。

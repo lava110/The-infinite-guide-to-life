@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { TransitionExplorer } from './components/TransitionExplorer';
 import React, { useState, useMemo } from 'react';
+import { calculatePathBudget } from '../shared/budget.ts';
+import { PathBudgetSummary } from './components/PathBudgetSummary';
 import {
   VERIFIED_PATHS,
   VerifiedPath,
@@ -242,13 +245,8 @@ export default function LifeUnlimitedExplorer() {
         windowFilter === 'ALL' ||
         (windowFilter === 'ACTIVE_MONTH' && isInActiveWindowMonth(p.freshness_meta, currentMonth)) ||
         (windowFilter === 'YEAR_ROUND' && (p.freshness_meta?.window_months.length ?? 0) === 0);
-      const costMin = p.track_a_hard_facts.official_zero_markup_cost_cny.total_min;
-      const prepMonths = p.pk_profile.prep_months;
-      const totalPrepAndFamilyBurn = Math.round(costMin + prepMonths * monthlyFamilyBurn);
-
-      const matchesBudget = strictBurnFilter
-        ? totalPrepAndFamilyBurn <= maxBudget
-        : costMin <= maxBudget;
+      const budget = calculatePathBudget(p, maxBudget, strictBurnFilter ? monthlyFamilyBurn : 0);
+      const matchesBudget = budget.status !== 'insufficient';
       const matchesDays =
         p.track_a_hard_facts.prep_duration_days.min <= maxPrepDays;
       const matchesBoard = !onlyFreeBoard || p.includes_free_board_lodging;
@@ -570,6 +568,7 @@ export default function LifeUnlimitedExplorer() {
         </section>
 
         {/* 视图分支 1：破局沙盘主界面（面向 100+ 路径的分域诊断漏斗架构） */}
+        {activeSection === 'EXPLORER' && <TransitionExplorer />}
         {activeSection === 'EXPLORER' && (
           <>
             {/* 第一层顶舱：关键选项标签组 + 补充信息自然语言诊断框 */}
@@ -913,8 +912,8 @@ export default function LifeUnlimitedExplorer() {
                       >
                         <span>
                           {strictBurnFilter
-                            ? '✓ 已开启严格防断粮过滤：剔除「路径花费 + 准备期家庭月耗 > 手头总资金」的路径'
-                            : '点击开启严格防断粮过滤（当前保留所有首期裸价 ≤ 手头资金的路径并标红断粮缺口）'}
+                            ? '✓ 防断粮过滤已开启：计入准备期家庭消耗，保留至少低成本情景可行的路径'
+                            : '开启防断粮过滤（当前仅按最低官方花费筛选）'}
                         </span>
                       </button>
                     </div>
@@ -1165,10 +1164,7 @@ export default function LifeUnlimitedExplorer() {
                         const isCompared = selectedCompareIds.includes(path.path_id);
                         const isStudentCompared = selectedStudentCompareIds.includes(path.path_id);
                         const isStudentPath = path.pk_arena === 'STUDENT_PK';
-                        const costMin = path.track_a_hard_facts.official_zero_markup_cost_cny.total_min;
-                        const prepMonths = path.pk_profile.prep_months;
-                        const totalNeed = Math.round(costMin + prepMonths * monthlyFamilyBurn);
-                        const isSafe = maxBudget >= totalNeed;
+                        const budget = calculatePathBudget(path, maxBudget, monthlyFamilyBurn);
                         const effStatus = getEffectiveStatusLight(path);
                         const inWindow = isInActiveWindowMonth(path.freshness_meta, currentMonth);
                         return (
@@ -1216,14 +1212,7 @@ export default function LifeUnlimitedExplorer() {
                               {path.track_a_hard_facts.prep_duration_days.max}天
                             </td>
                             <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                              <div className={isSafe ? 'font-bold text-emerald-300' : 'font-bold text-rose-400'}>
-                                ¥{totalNeed.toLocaleString()}
-                              </div>
-                              <div className="text-[11px] text-slate-400">
-                                {isSafe
-                                  ? `✓ 余 +¥${(maxBudget - totalNeed).toLocaleString()}`
-                                  : `🚨 差 -¥${(totalNeed - maxBudget).toLocaleString()}`}
-                              </div>
+                              <PathBudgetSummary budget={budget} />
                             </td>
                             <td className="py-3 px-4 text-right font-mono font-bold text-amber-400 tabular-nums whitespace-nowrap">
                               ¥{path.track_b_reality_slice.net_income_stages[1].monthly_cny_range[0].toLocaleString()} -{' '}
@@ -1553,62 +1542,13 @@ export default function LifeUnlimitedExplorer() {
                           </div>
                         </div>
 
-                        {/* 三笔资金生死账实时核算条：手头总资金 vs (路径花费 + 准备期家庭月消耗) */}
-                        {(() => {
-                          const prepMonths = path.pk_profile.prep_months;
-                          const familyPrepBurn = Math.round(prepMonths * monthlyFamilyBurn);
-                          const totalBurnNeeded = costMin + familyPrepBurn;
-                          const bufferLeft = maxBudget - totalBurnNeeded;
-                          const isSafe = bufferLeft >= 0;
-
-                          return (
-                            <div
-                              className={`rounded-xl px-4 py-2.5 mb-3 border text-xs flex flex-wrap items-center justify-between gap-2 ${
-                                isSafe
-                                  ? 'bg-emerald-950/25 border-emerald-500/30 text-slate-200'
-                                  : 'bg-rose-950/40 border-rose-500/40 text-rose-200'
-                              }`}
-                            >
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono tabular-nums">
-                                <span
-                                  className={`font-sans font-bold ${
-                                    isSafe ? 'text-emerald-400' : 'text-rose-400'
-                                  }`}
-                                >
-                                  {isSafe ? '✓ 不断粮校验通过：' : '🚨 半路断粮预警：'}
-                                </span>
-                                <span>
-                                  路径最低花费 <strong className="text-white">¥{costMin.toLocaleString()}</strong>
-                                </span>
-                                <span>+</span>
-                                <span>
-                                  准备期家庭消耗 <strong className="text-amber-300">¥{familyPrepBurn.toLocaleString()}</strong>{' '}
-                                  <span className="text-slate-400">
-                                    ({prepMonths}个月 × ¥{monthlyFamilyBurn.toLocaleString()}/月)
-                                  </span>
-                                </span>
-                                <span>=</span>
-                                <span>
-                                  见回头钱前共需 <strong className="text-white">¥{totalBurnNeeded.toLocaleString()}</strong>
-                                </span>
-                              </div>
-
-                              <div className="font-mono font-bold tabular-nums">
-                                {isSafe ? (
-                                  <span className="text-emerald-300">
-                                    对比你手头 ¥{maxBudget.toLocaleString()} → 还剩 +¥
-                                    {bufferLeft.toLocaleString()} 安全缓冲
-                                  </span>
-                                ) : (
-                                  <span className="text-rose-300">
-                                    对比你手头 ¥{maxBudget.toLocaleString()} → 资金缺口 -¥
-                                    {Math.abs(bufferLeft).toLocaleString()}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })()}
+                        <div className="rounded-xl px-4 py-2.5 mb-3 border border-slate-700 text-xs text-slate-200">
+                          <div className="text-slate-400 mb-1">
+                            准备期预算（官方花费 + {path.pk_profile.prep_months} 个月家庭消耗）
+                            · 可用 ¥{maxBudget.toLocaleString()}
+                          </div>
+                          <PathBudgetSummary budget={calculatePathBudget(path, maxBudget, monthlyFamilyBurn)} />
+                        </div>
 
                         {/* 置顶头号劝退红线 */}
                         <div className="bg-rose-950/30 border border-rose-500/30 rounded-xl px-4 py-3 mb-5 flex items-start justify-between gap-4">

@@ -1,3 +1,4 @@
+import { TransitionRequestSchema, recommendTransitions } from './server/transitionService.ts';
 import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import fs from 'fs';
@@ -49,6 +50,22 @@ function advisorRateLimit(req: Request, res: Response, next: NextFunction): void
   next();
 }
 
+function watchClientDisconnect(res: Response, onDisconnect?: () => void) {
+  const controller = new AbortController();
+  const close = () => {
+    if (res.writableEnded) return;
+    controller.abort();
+    onDisconnect?.();
+  };
+  // IncomingMessage can close after Express consumes the POST body, while SSE is still live.
+  res.once('close', close);
+  if (res.destroyed) close();
+  return {
+    signal: controller.signal,
+    dispose: () => res.off('close', close),
+  };
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
@@ -83,10 +100,12 @@ async function startServer() {
       return;
     }
 
+    const client = watchClientDisconnect(res);
     try {
-      const result = await diagnoseUserSituation(parsed.data);
-      res.json(result);
+      const result = await diagnoseUserSituation(parsed.data, client.signal);
+      if (!client.signal.aborted) res.json(result);
     } catch (err) {
+      if (client.signal.aborted) return;
       if (err instanceof AdvisorServiceError) {
         const safeStatus = [403, 502, 503, 504].includes(err.status) ? 500 : err.status;
         res.status(safeStatus).json({ error: err.message, code: err.code });
@@ -96,6 +115,8 @@ async function startServer() {
         error: '服务端处理诊断请求时发生异常，请稍后重试。',
         code: 'INTERNAL_ERROR',
       });
+    } finally {
+      client.dispose();
     }
   });
 
@@ -118,33 +139,24 @@ async function startServer() {
     res.flushHeaders?.();
 
     const writeEvent = (event: string, data: unknown) => {
-      if (res.writableEnded) return;
+      if (res.writableEnded || res.destroyed) return;
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
-    let closed = false;
-    res.on('close', () => {
-      if (!res.writableEnded) {
-        closed = true;
-      }
-    });
+    const heartbeat = setInterval(() => writeEvent('ping', { ts: Date.now() }), 2000);
+    const client = watchClientDisconnect(res, () => clearInterval(heartbeat));
 
     writeEvent('status', {
       message: `已接入核验台账，正在逐条比对 ${VERIFIED_PATHS.length} 条路径的年龄、体检与断粮账…`,
     });
 
-    const heartbeat = setInterval(() => {
-      if (closed || res.writableEnded) return;
-      writeEvent('ping', { ts: Date.now() });
-    }, 2000);
-
     try {
-      const result = await diagnoseUserSituation(parsed.data);
-      if (!closed && !res.writableEnded) {
+      const result = await diagnoseUserSituation(parsed.data, client.signal);
+      if (!client.signal.aborted && !res.writableEnded) {
         writeEvent('result', result);
       }
     } catch (err) {
-      if (!closed && !res.writableEnded) {
+      if (!client.signal.aborted && !res.writableEnded) {
         if (err instanceof AdvisorServiceError) {
           writeEvent('error', { error: err.message, code: err.code });
         } else {
@@ -156,7 +168,8 @@ async function startServer() {
       }
     } finally {
       clearInterval(heartbeat);
-      if (!res.writableEnded) {
+      client.dispose();
+      if (!res.writableEnded && !res.destroyed) {
         res.end();
       }
     }
@@ -173,10 +186,12 @@ async function startServer() {
       return;
     }
 
+    const client = watchClientDisconnect(res);
     try {
-      const result = await answerFollowUpQuestion(parsed.data);
-      res.json(result);
+      const result = await answerFollowUpQuestion(parsed.data, client.signal);
+      if (!client.signal.aborted) res.json(result);
     } catch (err) {
+      if (client.signal.aborted) return;
       if (err instanceof AdvisorServiceError) {
         const safeStatus = [403, 502, 503, 504].includes(err.status) ? 500 : err.status;
         res.status(safeStatus).json({ error: err.message, code: err.code });
@@ -186,7 +201,18 @@ async function startServer() {
         error: '服务端处理追问请求时发生异常，请稍后重试。',
         code: 'INTERNAL_ERROR',
       });
+    } finally {
+      client.dispose();
     }
+  });
+
+  app.post('/api/v2/transitions', (req, res) => {
+    const parsed = TransitionRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: '请选择场景，或用一句话描述你的经历。' });
+      return;
+    }
+    res.json(recommendTransitions(parsed.data));
   });
 
   // Return JSON 404 for unknown /api routes

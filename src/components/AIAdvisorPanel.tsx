@@ -1,3 +1,4 @@
+import { PathBudgetSummary } from './PathBudgetSummary';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
@@ -158,6 +159,14 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
   const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [followUpHistory, setFollowUpHistory] = useState<FollowUpTurn[]>([]);
 
+  const diagnosisController = useRef<AbortController | null>(null);
+  const followUpController = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    diagnosisController.current?.abort();
+    followUpController.current?.abort();
+  }, []);
+
   const lastHandledTokenRef = useRef<number>(0);
 
   const runwayMonths =
@@ -174,6 +183,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
       return false;
     }
     setResult({
+      source: data.source === 'rules' ? 'rules' : 'ai',
       model: typeof data.model === 'string' ? data.model : 'gemini-4-hydrogen',
       generated_at:
         typeof data.generated_at === 'string' ? data.generated_at : new Date().toISOString(),
@@ -214,6 +224,10 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
       return;
     }
 
+    diagnosisController.current?.abort();
+    followUpController.current?.abort();
+    const controller = new AbortController();
+    diagnosisController.current = controller;
     setErrorMsg(null);
     setFollowUpError(null);
     setIsDiagnosing(true);
@@ -246,6 +260,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
 
     try {
       const resp = await fetch('/api/advisor/diagnose-stream', {
+        signal: controller.signal,
         method: 'POST',
         credentials: 'same-origin',
         headers: {
@@ -260,6 +275,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
       // Handle standard JSON response (validation errors or direct JSON)
       if (contentType.includes('application/json')) {
         const data = await resp.json().catch(() => null);
+        if (controller.signal.aborted) return;
         if (!resp.ok) {
           setErrorMsg(
             typeof data?.error === 'string'
@@ -321,6 +337,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
 
         while (true) {
           const { value, done } = await reader.read();
+          if (controller.signal.aborted) return;
           if (value) {
             buffer += decoder.decode(value, { stream: !done });
             const blocks = buffer.split(/\r?\n\r?\n/);
@@ -347,11 +364,15 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
           : `诊断请求失败（HTTP ${resp.status}），请稍后重试。`
       );
     } catch (err) {
+      if (controller.signal.aborted) return;
       const detail = err instanceof Error && err.message ? `（${err.message}）` : '';
       setErrorMsg(`无法连接到诊断服务，请检查网络或刷新页面后重试${detail}`);
     } finally {
-      setIsDiagnosing(false);
-      setDiagnoseStatusText('');
+      if (diagnosisController.current === controller) {
+        diagnosisController.current = null;
+        setIsDiagnosing(false);
+        setDiagnoseStatusText('');
+      }
     }
   };
 
@@ -381,8 +402,10 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
 
   const handleSendFollowUp = async (questionOverride?: string) => {
     const q = (questionOverride ?? followUpInput).trim();
-    if (!q || isAskingFollowUp) return;
+    if (!q || isDiagnosing || followUpController.current) return;
 
+    const controller = new AbortController();
+    followUpController.current = controller;
     setFollowUpError(null);
     setIsAskingFollowUp(true);
     if (!questionOverride) {
@@ -396,16 +419,21 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
 
     try {
       const resp = await fetch('/api/advisor/followup', {
+        signal: controller.signal,
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question: q,
           situationText,
+          age: ageInput.trim() && Number.isInteger(Number(ageInput)) &&
+            Number(ageInput) >= 14 && Number(ageInput) <= 75 ? Number(ageInput) : null,
+          education: educationInput.trim(),
+          constraints: { dailyHome, freeBoard, protectWaist, colorBlindSafe, noNightShift },
           budgetCny,
           monthlyFamilyBurn,
           recommendedPathIds: result?.recommended_paths.map((r) => r.path_id) ?? [],
-          history: flatHistory,
+          history: flatHistory.slice(-8),
         }),
       });
       const contentType = resp.headers.get('content-type') || '';
@@ -418,6 +446,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
         return;
       }
       const data = await resp.json().catch(() => null);
+      if (controller.signal.aborted) return;
       if (!resp.ok) {
         setFollowUpError(
           typeof data?.error === 'string'
@@ -440,10 +469,14 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
         },
       ]);
     } catch (err) {
+      if (controller.signal.aborted) return;
       const detail = err instanceof Error && err.message ? `（${err.message}）` : '';
       setFollowUpError(`网络连接异常，追问未能送达，请重试${detail}`);
     } finally {
-      setIsAskingFollowUp(false);
+      if (followUpController.current === controller) {
+        followUpController.current = null;
+        setIsAskingFollowUp(false);
+      }
     }
   };
 
@@ -616,6 +649,15 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                 </>
               )}
             </button>
+            {isDiagnosing && (
+              <button
+                type="button"
+                onClick={() => diagnosisController.current?.abort()}
+                className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-300 hover:text-white"
+              >
+                取消诊断
+              </button>
+            )}
           </div>
         </div>
 
@@ -638,6 +680,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                 <span>处境核心诊断提炼</span>
               </div>
               <p className="text-sm text-slate-200 leading-relaxed">{result.situation_summary}</p>
+              {result.source === 'rules' && <p className="text-xs text-amber-300">本次展示服务端规则结论。</p>}
               <div className="text-[11px] font-mono text-slate-500 pt-1">
                 核验基准库：{result.library_size ?? totalPathsCount} 条已核验路径 · 生成时间：
                 {typeof result.generated_at === 'string' && result.generated_at.length >= 16
@@ -661,7 +704,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
           <section className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-white">
-                库内精准筛选推荐（{result.recommended_paths.length} 条 · 官方数据由服务端强挂载）
+                台账候选路径（{result.recommended_paths.length} 条 · 官方数据由服务端强挂载）
               </h3>
               <button
                 type="button"
@@ -678,14 +721,17 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
 
             {result.recommended_paths.length === 0 ? (
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-sm text-slate-300 leading-relaxed">
-                当前约束条件下，已核验的 {result.library_size} 条路径库中暂未筛选出完全不触碰硬红线的路径。请尝试适度放宽某一项单选条件，或查阅下方“库外诚实说明”。
+                当前约束条件下，已核验的 {result.library_size} 条路径库中暂未筛选出完全不触碰硬红线的路径。请查看下方列出的硬门槛或预算原因。
               </div>
             ) : (
               <div className="space-y-4">
                 {(result.recommended_paths ?? []).map((rec) => {
-                  const tier = TIER_META[rec.fit_tier] ?? TIER_META.ALTERNATIVE;
                   const c = rec.canonical;
                   if (!c) return null;
+                  const pending = c.eligibility.status === 'pending';
+                  const tier = pending
+                    ? { ...TIER_META.BACKUP, label: '待确认后再决定' }
+                    : TIER_META[rec.fit_tier];
                   const isStudent = c.pk_arena === 'STUDENT_PK';
                   const inCompare = isStudent
                     ? selectedStudentCompareIds.includes(rec.path_id)
@@ -696,12 +742,12 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                       key={rec.path_id}
                       className={`bg-slate-900 border ${tier.borderClass} rounded-2xl overflow-hidden`}
                     >
-                      {c.degraded && (
+                      {(c.effective_light === 'YELLOW' || c.effective_light === 'AMBER') && (
                         <div className="bg-amber-500/15 border-b border-amber-500/35 px-5 py-2 text-xs text-amber-200 flex items-center gap-2">
                           <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                           <span>
-                            <strong>超期自动降级提醒：</strong>
-                            {c.degrade_reason}
+                            政策/链接待复核，请以官方门户最新公告为准。
+                            {c.degrade_reason && ` ${c.degrade_reason}`}
                           </span>
                         </div>
                       )}
@@ -719,8 +765,8 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                               <span className="font-mono text-xs font-bold text-emerald-400">
                                 {rec.path_id}
                               </span>
-                              <span className="text-xs font-mono text-slate-300 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded">
-                                匹配度 {rec.fit_score}/99
+                              <span className={pending ? 'text-xs text-amber-300' : 'text-xs text-emerald-300'}>
+                                硬门槛{pending ? '缺失条件待确认' : '符合'}
                               </span>
                               <span
                                 className={`text-[11px] px-2 py-0.5 rounded border ${
@@ -785,6 +831,12 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                           </div>
                         </div>
 
+                        {pending && (
+                          <ul className="list-disc space-y-1 rounded-lg border border-amber-500/35 bg-amber-950/20 py-2 pl-6 pr-3 text-xs text-amber-200">
+                            {c.eligibility.missing.map((item) => <li key={item}>{item}</li>)}
+                          </ul>
+                        )}
+
                         {/* 服务端直出硬数据条 */}
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono tabular-nums">
                           <div>
@@ -798,16 +850,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                             <div className="text-[11px] text-slate-500 font-sans">
                               含家庭月耗总需（{c.prep_months}个月）
                             </div>
-                            <div
-                              className={`font-bold mt-0.5 ${
-                                c.cash_gap_cny > 0 ? 'text-rose-400' : 'text-emerald-300'
-                              }`}
-                            >
-                              ¥{c.total_prep_and_family_burn.toLocaleString()}
-                              {c.cash_gap_cny > 0
-                                ? ` (缺 ¥${c.cash_gap_cny.toLocaleString()})`
-                                : ' (预算内)'}
-                            </div>
+                            <PathBudgetSummary budget={c.budget} />
                           </div>
                           <div>
                             <div className="text-[11px] text-slate-500 font-sans">熟手/转正月净入</div>
@@ -835,18 +878,47 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                           </div>
                         </div>
 
+                        <details className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-300">
+                          <summary className="cursor-pointer font-semibold text-slate-200">轨 A · 准入条件、官方费用明细和来源</summary>
+                          <p className="mt-2">{c.hard_facts.age_min}–{c.hard_facts.age_max} 岁 · {c.hard_facts.education_min}</p>
+                          <ul className="mt-1 list-disc space-y-1 pl-4">
+                            {c.hard_facts.physical_constraints.map((item) => <li key={item}>{item}</li>)}
+                            {c.hard_facts.official_zero_markup_cost_cny.breakdown.map(({ item, cost_cny }) => (
+                              <li key={item}>{item} · {cost_cny}</li>
+                            ))}
+                            {c.hard_facts.l1_l2_sources.map(({ level, doc_name, authority }) => (
+                              <li key={doc_name}>{level} · {doc_name}（{authority}）</li>
+                            ))}
+                          </ul>
+                        </details>
+
+                        <details className="rounded-lg border border-amber-500/30 bg-amber-950/15 px-3 py-2 text-xs text-slate-300">
+                          <summary className="cursor-pointer font-semibold text-amber-200">轨 B · 收入阶段、劝退红线和中介报价</summary>
+                          <p className="mt-2 text-amber-200">{c.reality.mandatory_disclaimer}</p>
+                          <ul className="mt-1 list-disc space-y-1 pl-4">
+                            {c.reality.net_income_stages.map(({ stage, monthly_cny_range: [min, max], highlight }) => (
+                              <li key={stage}>{stage} · ¥{min.toLocaleString()}–¥{max.toLocaleString()}{highlight && ` · ${highlight}`}</li>
+                            ))}
+                            {c.reality.deal_breakers.map((rule) => <li key={rule}>{rule}</li>)}
+                          </ul>
+                          <p className="mt-2">
+                            中介报价参考 ¥{c.agency_quote_min.toLocaleString()}–¥{c.agency_quote_max.toLocaleString()}
+                            {' · '}{c.reality.anti_scam_mirror.scam_alert}
+                          </p>
+                        </details>
+
                         {/* AI 四维结构化剖析 */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs leading-relaxed">
                           <div className="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5">
                             <div className="font-bold text-emerald-400 mb-1">
-                              1. 为什么打破你的信息差
+                              1. 候选路径的取舍
                             </div>
                             <p className="text-slate-200">{rec.why_it_fits}</p>
                           </div>
 
                           <div className="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5">
                             <div className="font-bold text-blue-400 mb-1">
-                              2. 成本与断粮底线实测
+                              2. 服务端预算结论
                             </div>
                             <p className="text-slate-200">{rec.hard_cost_and_runway_check}</p>
                           </div>
@@ -873,7 +945,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
             )}
           </section>
 
-          {/* 排除与慎入清单 + 防诈铁律 + 库外免责 */}
+          {/* 排除与慎入清单 + 核验与防诈提醒 + 库外免责 */}
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
               <div className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
@@ -913,7 +985,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
               <div className="bg-rose-950/20 border border-rose-500/35 rounded-2xl p-5 space-y-2">
                 <div className="text-xs font-bold text-rose-400 flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4" />
-                  <span>针对性黑中介防诈铁律</span>
+                  <span>针对性黑中介核验与防诈提醒</span>
                 </div>
                 <p className="text-xs text-rose-100/90 leading-relaxed">
                   {result.anti_scam_reminder}
@@ -946,7 +1018,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                   <button
                     key={q}
                     type="button"
-                    disabled={isAskingFollowUp}
+                    disabled={isAskingFollowUp || isDiagnosing}
                     onClick={() => void handleSendFollowUp(q)}
                     className="px-3 py-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs text-emerald-300 rounded-lg transition text-left"
                   >
@@ -971,14 +1043,16 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
                       <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80">
                         <span className="text-[11px] text-slate-500">引用已核验路径：</span>
                         {turn.cited_paths.map((cp) => (
-                          <button
-                            key={cp.path_id}
-                            type="button"
-                            onClick={() => onJumpToCard(cp.path_id)}
-                            className="px-2 py-0.5 bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/35 text-emerald-300 rounded font-mono text-[11px] transition"
-                          >
-                            {cp.path_id} · {cp.short_name} →
-                          </button>
+                          <div key={cp.path_id} className="space-y-1 rounded border border-slate-700 px-2 py-1">
+                            <button type="button" onClick={() => onJumpToCard(cp.path_id)} className="text-emerald-300 hover:underline">
+                              {cp.path_id} · {cp.short_name} →
+                            </button>
+                            <div className="text-slate-300">
+                              硬门槛{cp.eligibility.status === 'eligible' ? '符合' : cp.eligibility.status === 'pending' ? '缺失条件待确认' : '不符合'}
+                            </div>
+                            <div>官方裸价 ¥{cp.official_cost_min.toLocaleString()}–¥{cp.official_cost_max.toLocaleString()}</div>
+                            <PathBudgetSummary budget={cp.budget} />
+                          </div>
                         ))}
                       </div>
                     )}
@@ -1004,7 +1078,7 @@ export const AIAdvisorPanel: React.FC<AIAdvisorPanelProps> = ({
               />
               <button
                 type="submit"
-                disabled={isAskingFollowUp || followUpInput.trim().length < 2}
+                disabled={isAskingFollowUp || isDiagnosing || followUpInput.trim().length < 2}
                 className="px-4 py-2.5 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 text-slate-950 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0"
               >
                 {isAskingFollowUp ? (

@@ -216,6 +216,19 @@ export const PathCardMasterSchema = z.object({
   policy_update_month: z.string().optional(),
   freshness_meta: FreshnessMetaSchema.optional(),
   track_a_hard_facts: TrackAHardFactsSchema,
+  student_pk_profile: z.object({
+    stage_group: z.enum(['HIGH_SCHOOL_GAOKAO', 'MILITARY_OVERSEAS_EDU', 'CAMPUS_FRESH_GRAD']),
+    duration_years: z.number().nonnegative(),
+    total_official_tuition_cny: z.number(),
+    living_cost_per_year: z.number().nonnegative(),
+    final_degree: z.string().min(1),
+    bianzhi_guarantee: z.string().min(1),
+    starting_monthly_net: z.number().nonnegative(),
+    lock_in_years: z.number().nonnegative(),
+    lock_in_desc: z.string().min(1),
+    certificate_risk: z.string().min(1),
+    biggest_regret: z.string().min(1),
+  }).optional(),
   track_b_reality_slice: TrackBRealitySliceSchema,
 });
 
@@ -252,7 +265,10 @@ export const FullVerifiedPathSchema = PathCardMasterSchema.extend({
   diy_action_steps: z.array(z.string().min(12)).min(3, '至少提供3步 DIY 零中介行动步骤'),
   pk_profile: PKProfileSchema,
   freshness_meta: FreshnessMetaSchema,
-});
+}).refine(
+  (path) => (path.pk_arena === 'STUDENT_PK') === Boolean(path.student_pk_profile),
+  { path: ['student_pk_profile'], message: '学生路径必须且仅能在学生矩阵中配置培养期资料' },
+);
 
 export interface ValidationIssueItem {
   path: string;
@@ -810,3 +826,31 @@ export const SAMPLE_INVALID_CANDIDATES = [
     },
   },
 ];
+
+// Market evidence has its own gate because an employer JD may omit salaries and official fees.
+export const TransitionPathSchema = z.strictObject({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  employer: z.literal('仲量联行'),
+  location: z.string().min(1),
+  url: z.url().refine((value) => {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'jll.wd1.myworkdayjobs.com' &&
+      !url.username && !url.password && !url.port &&
+      /^\/(?:en-US\/|zh-CN\/)?jllcareerschina\/job\//.test(url.pathname);
+  }),
+  checkedOn: z.iso.date(),
+  reviewCycleDays: z.number().int().positive(),
+  availability: z.enum(['open', 'waiting', 'unverified', 'expired']),
+  sceneId: z.enum(['office-move', 'office-process']),
+  experience: z.string().min(1),
+  problem: z.string().min(1),
+  duty: z.string().min(1),
+  transfer: z.string().min(1),
+  difference: z.string().min(1),
+  minimumDegree: z.literal('bachelor'),
+  minimumFacilitiesYears: z.number().int().nonnegative(),
+  missing: z.string().min(1),
+  nextStep: z.string().min(1),
+  disclaimer: z.string().min(1),
+});
