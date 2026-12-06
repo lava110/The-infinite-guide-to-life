@@ -831,26 +831,44 @@ export const SAMPLE_INVALID_CANDIDATES = [
 export const TransitionPathSchema = z.strictObject({
   id: z.string().min(1),
   title: z.string().min(1),
-  employer: z.literal('仲量联行'),
-  location: z.string().min(1),
-  url: z.url().refine((value) => {
-    const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname === 'jll.wd1.myworkdayjobs.com' &&
-      !url.username && !url.password && !url.port &&
-      /^\/(?:en-US\/|zh-CN\/)?jllcareerschina\/job\//.test(url.pathname);
-  }),
-  checkedOn: z.iso.date(),
-  reviewCycleDays: z.number().int().positive(),
+  keywords: z.array(z.string().min(1)).min(1),
+  requirement: z.string().min(1),
+  risk: z.string().min(1),
   availability: z.enum(['open', 'waiting', 'unverified', 'expired']),
-  sceneId: z.enum(['office-move', 'office-process']),
+  sceneId: z.enum(['office-move', 'office-process', 'travel-policy']),
   experience: z.string().min(1),
   problem: z.string().min(1),
-  duty: z.string().min(1),
   transfer: z.string().min(1),
-  difference: z.string().min(1),
-  minimumDegree: z.literal('bachelor'),
-  minimumFacilitiesYears: z.number().int().nonnegative(),
-  missing: z.string().min(1),
   nextStep: z.string().min(1),
   disclaimer: z.string().min(1),
 });
+
+export const TransitionEvidenceSchema = z.strictObject({
+  pathId: z.string().min(1),
+  title: z.string().min(1),
+  employer: z.enum(['仲量联行', 'BioNTech']),
+  location: z.string().min(1),
+  url: z.url(),
+  careersUrl: z.url(),
+  sourceAccess: z.enum(['readable', 'historical']),
+  requisition: z.string().min(1),
+  checkedOn: z.iso.date(),
+  reviewCycleDays: z.number().int().positive(),
+  duty: z.string().min(1),
+  difference: z.string().min(1),
+  minimumDegree: z.literal('bachelor'),
+  minimumFacilitiesYears: z.number().int().nonnegative().optional(),
+  missing: z.string().min(1),
+}).refine(({ employer, url, careersUrl }) => {
+  if (!URL.canParse(url) || !URL.canParse(careersUrl)) return false;
+  const jd = new URL(url);
+  const careers = new URL(careersUrl);
+  const safe = [jd, careers].every((link) =>
+    link.protocol === 'https:' && !link.username && !link.password && !link.port);
+  return safe && (employer === '仲量联行'
+    ? jd.hostname === 'jll.wd1.myworkdayjobs.com' &&
+      /^\/(?:en-US\/|zh-CN\/)?jllcareerschina\/job\//.test(jd.pathname) &&
+      careers.hostname === 'www.jll.com' && careers.pathname === '/careers'
+    : jd.hostname === 'jobs.biontech.com' && jd.pathname.startsWith('/job/') &&
+      careers.hostname === 'jobs.biontech.com' && careers.pathname === '/');
+}, '岗位来源和备用入口必须属于该雇主的招聘站点');

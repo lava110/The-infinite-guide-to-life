@@ -66,7 +66,7 @@ def main():
                 if result["exit_code"]:
                     steps.append(record(stage, False, {"checks": checks}))
                     return steps
-            scenario = command(["node", "--test", "tests/transitions.test.ts"], workspace)
+            scenario = command(["node", "--import", "tsx", "--test", "tests/transitions.test.ts"], workspace)
             checks.append(scenario)
             steps.append(record(stage, scenario["exit_code"] == 0, {"checks": checks}))
             if not steps[-1]["passed"]:

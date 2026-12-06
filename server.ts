@@ -1,4 +1,4 @@
-import { TransitionRequestSchema, recommendTransitions } from './server/transitionService.ts';
+import { TransitionRequestSchema, TransitionEvaluationSchema, evaluateTransition, recommendTransitions } from './server/transitionService.ts';
 import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import fs from 'fs';
@@ -19,7 +19,7 @@ const __dirname = path.dirname(__filename);
 const DIST_INDEX = path.resolve(__dirname, 'dist', 'index.html');
 const IS_PROD =
   process.env.NODE_ENV === 'production' ||
-  (process.env.NODE_ENV !== 'development' && fs.existsSync(DIST_INDEX));
+  (process.env.NODE_ENV !== 'development' && process.env.npm_lifecycle_event !== 'dev' && fs.existsSync(DIST_INDEX));
 const PORT = IS_PROD ? Number(process.env.PORT) || 3000 : 3000;
 
 // Lightweight per-IP sliding-window rate limiter for AI endpoints (20 req / 5 min)
@@ -213,6 +213,20 @@ async function startServer() {
       return;
     }
     res.json(recommendTransitions(parsed.data));
+  });
+
+  app.post('/api/v2/transitions/evaluate', (req, res) => {
+    const parsed = TransitionEvaluationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: '请检查资格选项和金额范围。' });
+      return;
+    }
+    const result = evaluateTransition(parsed.data);
+    if (!result) {
+      res.status(404).json({ error: '这条路径目前无法评估。' });
+      return;
+    }
+    res.json(result);
   });
 
   // Return JSON 404 for unknown /api routes

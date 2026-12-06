@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { TransitionExplorer } from './components/TransitionExplorer';
+import { TransitionExplorer, type SavedTransitionEvaluation } from './components/TransitionExplorer';
+import type { MarketComparisons } from './components/CrossPathComparison';
 import React, { useState, useMemo } from 'react';
 import { calculatePathBudget } from '../shared/budget.ts';
 import { PathBudgetSummary } from './components/PathBudgetSummary';
@@ -183,6 +184,9 @@ export default function LifeUnlimitedExplorer() {
   });
 
   // Adult PK Decision Matrix state (defaults to PATH_036 vs PATH_066 vs PATH_065, max 3 paths)
+  const [marketComparisons, setMarketComparisons] = useState<MarketComparisons>({});
+  const [editTarget, setEditTarget] = useState({ id: "", revision: 0 });
+  const [transitionEvaluations, setTransitionEvaluations] = useState<Record<string, SavedTransitionEvaluation>>({});
   const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([
     'PATH_036',
     'PATH_066',
@@ -408,13 +412,12 @@ export default function LifeUnlimitedExplorer() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const comparedPathsList = useMemo(
-    () =>
-      VERIFIED_PATHS.filter(
-        (p) => p.pk_arena === 'ADULT_PK' && selectedCompareIds.includes(p.path_id)
-      ),
-    [selectedCompareIds]
-  );
+  const comparedPathsList = selectedCompareIds.flatMap((id) => {
+    const market = marketComparisons[id];
+    if (market) return [{ id, title: market.path.title }];
+    const path = VERIFIED_PATHS.find((entry) => entry.path_id === id && entry.pk_arena === 'ADULT_PK');
+    return path ? [{ id, title: path.pk_profile.short_name }] : [];
+  });
 
   const studentComparedPathsList = useMemo(
     () =>
@@ -428,7 +431,7 @@ export default function LifeUnlimitedExplorer() {
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans pb-20">
       {/* 严格遵循三区契约的顶部导航栏 (Top Bar Contract) */}
       <header className="border-b border-slate-800/90 bg-slate-950/95 sticky top-0 z-30 backdrop-blur">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-8 px-6 py-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 xl:gap-8 sm:px-6 py-4">
           {/* Zone 1: Brand title, one line */}
           <a
             href="#top"
@@ -436,13 +439,13 @@ export default function LifeUnlimitedExplorer() {
               e.preventDefault();
               setActiveSection('EXPLORER');
             }}
-            className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+            className="text-sm sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
           >
             人生无限：地球漫游指南
           </a>
 
           {/* Zone 2: concise single-line navigation links */}
-          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-400">
+          <nav className="hidden xl:flex items-center gap-5 text-sm font-medium text-slate-400">
             <button
               onClick={() => setActiveSection('EXPLORER')}
               className={`hover:text-white transition-colors whitespace-nowrap shrink-0 pb-0.5 ${
@@ -510,7 +513,7 @@ export default function LifeUnlimitedExplorer() {
           <div className="flex items-center shrink-0">
             <button
               onClick={() => setIsChecklistOpen(true)}
-              className="px-4 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="px-2 sm:px-4 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               生成 DIY 行动核验单
             </button>
@@ -542,7 +545,7 @@ export default function LifeUnlimitedExplorer() {
             </div>
 
             {/* 移动端视图切换器 */}
-            <div className="flex md:hidden flex-wrap gap-1.5 bg-slate-900 p-1 rounded-lg border border-slate-800 w-full">
+            <div className="flex xl:hidden flex-wrap gap-1.5 bg-slate-900 p-1 rounded-lg border border-slate-800 w-full">
               {[
                 { id: 'EXPLORER', label: '沙盘总库' },
                 { id: 'AI_ADVISOR', label: 'AI诊断' },
@@ -568,7 +571,14 @@ export default function LifeUnlimitedExplorer() {
         </section>
 
         {/* 视图分支 1：破局沙盘主界面（面向 100+ 路径的分域诊断漏斗架构） */}
-        {activeSection === 'EXPLORER' && <TransitionExplorer />}
+        <div hidden={activeSection !== 'EXPLORER'}>
+          <TransitionExplorer key={editTarget.revision} edit={marketComparisons[editTarget.id]} selectedIds={selectedCompareIds} savings={maxBudget} monthlySpend={monthlyFamilyBurn}
+            evaluations={transitionEvaluations} onSave={(id, value) => setTransitionEvaluations((previous) => ({ ...previous, [id]: value }))}
+            onToggle={(option) => {
+              setMarketComparisons((previous) => ({ ...previous, [option.path.id]: option }));
+              toggleCompareId(option.path.id);
+            }} />
+        </div>
         {activeSection === 'EXPLORER' && (
           <>
             {/* 第一层顶舱：关键选项标签组 + 补充信息自然语言诊断框 */}
@@ -1954,6 +1964,13 @@ export default function LifeUnlimitedExplorer() {
         {activeSection === 'MATRIX' && (
           <ComparisonMatrix
             paths={VERIFIED_PATHS}
+            onEdit={(id) => {
+              setEditTarget(({ revision }) => ({ id, revision: revision + 1 }));
+              setActiveSection('EXPLORER');
+              requestAnimationFrame(() => document.getElementById('assessment-' + id)?.scrollIntoView());
+            }}
+            market={marketComparisons}
+            evaluations={transitionEvaluations}
             selectedCompareIds={selectedCompareIds}
             onToggleCompareId={toggleCompareId}
             onSetCompareIds={setSelectedCompareIds}
@@ -2021,12 +2038,12 @@ export default function LifeUnlimitedExplorer() {
                     </span>
                     {comparedPathsList.map((p) => (
                       <span
-                        key={p.path_id}
+                        key={p.id}
                         className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 whitespace-nowrap shrink-0"
                       >
-                        <span className="font-mono text-emerald-400">{p.pk_profile.short_name}</span>
+                        <span className="font-mono text-emerald-400">{p.title}</span>
                         <button
-                          onClick={() => toggleCompareId(p.path_id)}
+                          onClick={() => toggleCompareId(p.id)}
                           className="text-slate-500 hover:text-rose-400 ml-0.5"
                           title="移出成人PK槽"
                         >

@@ -1,3 +1,5 @@
+import { CrossPathComparison, type MarketComparisons } from './CrossPathComparison';
+import type { SavedTransitionEvaluation } from './TransitionExplorer';
 import { calculatePathBudget } from '../../shared/budget.ts';
 import { PathBudgetSummary } from './PathBudgetSummary';
 import React, { useState, useMemo } from 'react';
@@ -38,6 +40,9 @@ import {
 
 interface ComparisonMatrixProps {
   paths: VerifiedPath[];
+  onEdit: (id: string) => void;
+  market: MarketComparisons;
+  evaluations: Record<string, SavedTransitionEvaluation>;
   selectedCompareIds: string[];
   onToggleCompareId: (id: string) => void;
   onSetCompareIds?: (ids: string[]) => void;
@@ -50,6 +55,8 @@ interface ComparisonMatrixProps {
 
 export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
   paths,
+  market, onEdit,
+  evaluations,
   selectedCompareIds,
   onToggleCompareId,
   onSetCompareIds,
@@ -275,6 +282,9 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
 
   return (
     <div className="space-y-6">
+      <CrossPathComparison onEdit={onEdit} onRemove={onToggleCompareId} ids={selectedCompareIds} paths={paths} market={market}
+        evaluations={evaluations} savings={liquidSavings} burn={monthlyFamilyBurn} />
+
       {/* 顶部标题与路径切换器 */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
@@ -323,7 +333,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                 <button
                   key={preset.label}
                   onClick={() => onSetCompareIds(preset.ids)}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-amber-300 font-medium transition whitespace-nowrap"
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-amber-300 font-medium transition text-left whitespace-normal"
                 >
                   {preset.label}
                 </button>
@@ -613,7 +623,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
       )}
 
       {/* 并排 PK 矩阵主体 */}
-      {comparedPaths.length === 0 ? (
+      {comparedPaths.length === 0 && selectedCompareIds.some((id) => market[id]) ? null : comparedPaths.length === 0 ? (
         <div className="text-center py-12 bg-slate-900 rounded-2xl border border-slate-800 p-6">
           <p className="text-sm text-slate-400 mb-4">请至少勾选 2 条路径进入并排 PK 决策天平</p>
           <button

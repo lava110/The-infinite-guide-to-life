@@ -77,15 +77,19 @@ export function assessPath(
     }
   }
 
-  const eligibility: PathEligibility = {
-    status: conflicts.length > 0 ? 'ineligible' : missing.length > 0 ? 'pending' : 'eligible',
-    conflicts,
-    missing,
-  };
 
   return {
     path,
-    eligibility,
+    eligibility: summarizeEligibility(conflicts, missing),
     budget: calculatePathBudget(path, input.budgetCny, input.monthlyFamilyBurn),
+  };
+}
+
+
+export function summarizeEligibility(conflicts: string[], missing: string[]): PathEligibility {
+  return {
+    status: conflicts.length ? 'ineligible' : missing.length ? 'pending' : 'eligible',
+    conflicts,
+    missing,
   };
 }

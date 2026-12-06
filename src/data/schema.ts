@@ -581,3 +581,6 @@ export function evaluatePathFit(
     conflictWarnings,
   };
 }
+
+export type TransitionPath = import('zod').infer<typeof import('./ingestionGuard.ts').TransitionPathSchema>;
+export type TransitionEvidence = import('zod').infer<typeof import('./ingestionGuard.ts').TransitionEvidenceSchema>;

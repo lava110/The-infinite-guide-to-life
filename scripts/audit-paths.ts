@@ -1,5 +1,5 @@
-import { TRANSITION_PATHS } from '../src/data/transitionCatalog.ts';
-import { TransitionPathSchema } from '../src/data/ingestionGuard.ts';
+import { TRANSITION_PATHS, TRANSITION_EVIDENCE } from '../src/data/transitionCatalog.ts';
+import { TransitionPathSchema, TransitionEvidenceSchema } from '../src/data/ingestionGuard.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { VERIFIED_PATHS, evaluateFreshnessUrgency, isInActiveWindowMonth } from '../src/data/verifiedPaths';
@@ -83,6 +83,16 @@ function auditProductionDatabase() {
       process.exit(1);
     }
     marketIds.add(candidate.id);
+  }
+  const evidenceIds = new Set<string>();
+  for (const sample of TRANSITION_EVIDENCE) {
+    const result = TransitionEvidenceSchema.safeParse(sample);
+    const id = `${sample.employer}/${sample.requisition}`;
+    if (!result.success || !marketIds.has(sample.pathId) || evidenceIds.has(id)) {
+      console.error(`V2 雇主样例校验失败：${id}`, result.success ? '路径不存在或样例重复' : result.error.issues);
+      process.exit(1);
+    }
+    evidenceIds.add(id);
   }
   console.log(`V2 招聘证据校验通过（${marketIds.size} 条）。`);
   const today = new Date();
